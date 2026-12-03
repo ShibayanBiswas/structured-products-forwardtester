@@ -32,15 +32,16 @@ for (const path of pages) {
   // Spot-check key clean labels exist on forwardtester
   if (path === "/forwardtester") {
     const need = [
-      "Daily average return",
-      "Daily volatility",
-      "Daily drift",
-      "Annual average return",
-      "Annual volatility",
-      "Annual drift",
-      "Current Nifty spot",
-      "Parameter source",
+      "Daily Average Return",
+      "Daily Volatility",
+      "Daily Drift",
+      "Annual Average Return",
+      "Annual Volatility",
+      "Annual Drift",
+      "Current Nifty Spot",
+      "Parameter Source",
       "Tenor",
+      "Live Parameters",
     ];
     for (const n of need) {
       if (!text.includes(n)) failures.push({ path, line: `MISSING: ${n}` });

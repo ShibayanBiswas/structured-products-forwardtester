@@ -237,8 +237,8 @@ export function ForwardtesterPage() {
         <p className="desk-card-kicker">Structured Products Desk</p>
         <h2 className="page-hero-title">Forward Path Simulator</h2>
         <p className="page-hero-sub">
-          Build forward paths for Nifty and Sensex from live spot, historical average return, and
-          volatility. Export the full path grid to Excel when the run is ready.
+          Build Forward Paths For Nifty And Sensex From Live Spot, Historical Average Return, And
+          Volatility. Export The Full Path Grid To Excel When The Run Is Ready.
         </p>
       </section>
 
@@ -271,7 +271,7 @@ export function ForwardtesterPage() {
             />
           </Field>
 
-          <Field label="Number of paths">
+          <Field label="Number Of Paths">
             <Segmented
               value={String(nPaths)}
               options={[
@@ -291,17 +291,17 @@ export function ForwardtesterPage() {
                 onChange={(e) => setTenorDays(e.target.value)}
                 aria-label="Tenor in calendar days"
               />
-              <span className="param-unit">days</span>
+              <span className="param-unit">Days</span>
             </div>
-            <p className="mt-1 font-ui text-[11px] text-muted">Default 1,940 calendar days from the as-of date</p>
+            <p className="mt-1 font-ui text-[11px] text-muted">Default 1,940 Calendar Days From The As-Of Date</p>
           </Field>
 
-          <Field label="Parameter source">
+          <Field label="Parameter Source">
             <Segmented
               value={mode}
               options={[
-                { value: "historical", label: "From history" },
-                { value: "manual", label: "Manual entry" },
+                { value: "historical", label: "From History" },
+                { value: "manual", label: "Manual Entry" },
               ]}
               onChange={(v) => setMode(v as GbmMode)}
             />
@@ -309,7 +309,7 @@ export function ForwardtesterPage() {
 
           {mode === "historical" ? (
             <>
-              <Field label="Estimation start">
+              <Field label="Estimation Start">
                 <input
                   type="date"
                   className="desk-input max-w-xs"
@@ -319,7 +319,7 @@ export function ForwardtesterPage() {
                   onChange={(e) => setStartDate(e.target.value || DEFAULT_START)}
                 />
               </Field>
-              <Field label="Estimation end">
+              <Field label="Estimation End">
                 <input
                   type="date"
                   className="desk-input max-w-xs"
@@ -329,14 +329,14 @@ export function ForwardtesterPage() {
                   onChange={(e) => setEndDate(e.target.value || meta?.lastDate || todayIsoIST())}
                 />
                 <p className="mt-1 font-ui text-[11px] text-muted">
-                  Follows the latest settled close. Spot, return, and volatility update with the market tip
+                  Follows The Latest Settled Close. Spot, Return, And Volatility Update With The Market Tip
                   {estimating ? ". Estimating…" : "."}
                 </p>
               </Field>
             </>
           ) : (
             <>
-              <Field label="Daily average return">
+              <Field label="Daily Average Return">
                 <div className="param-input max-w-xs">
                   <input
                     className="desk-input"
@@ -348,13 +348,13 @@ export function ForwardtesterPage() {
                       if (Number.isFinite(v)) setMuPctText(formatPctInput(v, 3));
                     }}
                     placeholder="0.054"
-                    aria-label="Daily average return percent"
+                    aria-label="Daily Average Return percent"
                   />
                   <span className="param-unit">%</span>
                 </div>
-                <p className="mt-1 font-ui text-[11px] text-muted">Three decimal places, daily percent</p>
+                <p className="mt-1 font-ui text-[11px] text-muted">Three Decimal Places, Daily Percent</p>
               </Field>
-              <Field label="Daily volatility">
+              <Field label="Daily Volatility">
                 <div className="param-input max-w-xs">
                   <input
                     className="desk-input"
@@ -366,41 +366,41 @@ export function ForwardtesterPage() {
                       if (Number.isFinite(v) && v >= 0) setSigmaPctText(formatPctInput(v, 3));
                     }}
                     placeholder="1.324"
-                    aria-label="Daily volatility percent"
+                    aria-label="Daily Volatility percent"
                   />
                   <span className="param-unit">%</span>
                 </div>
-                <p className="mt-1 font-ui text-[11px] text-muted">Three decimal places, daily percent</p>
+                <p className="mt-1 font-ui text-[11px] text-muted">Three Decimal Places, Daily Percent</p>
               </Field>
             </>
           )}
         </div>
 
         <div className="param-panel mt-5">
-          <p className="param-panel-title">Live parameters</p>
+          <p className="param-panel-title">Live Parameters</p>
           {activeParams ? (
             <div className="param-metric-grid">
-              <ParamMetric label="Daily average return" value={formatPct(activeParams.meanReturn, 3)} />
-              <ParamMetric label="Daily volatility" value={formatPct(activeParams.stdDev, 3)} />
-              <ParamMetric label="Daily drift" value={formatPct(activeParams.drift, 3)} />
+              <ParamMetric label="Daily Average Return" value={formatPct(activeParams.meanReturn, 3)} />
+              <ParamMetric label="Daily Volatility" value={formatPct(activeParams.stdDev, 3)} />
+              <ParamMetric label="Daily Drift" value={formatPct(activeParams.drift, 3)} />
               <ParamMetric
-                label="Annual average return"
+                label="Annual Average Return"
                 value={formatPct(annualiseMu(activeParams.meanReturn), 3)}
               />
               <ParamMetric
-                label="Annual volatility"
+                label="Annual Volatility"
                 value={formatPct(annualiseSigma(activeParams.stdDev), 3)}
               />
               <ParamMetric
-                label="Annual drift"
+                label="Annual Drift"
                 value={formatPct(annualiseDrift(activeParams.drift), 3)}
               />
               <ParamMetric
-                label={`Current ${indexLabel} spot`}
+                label={`Current ${indexLabel} Spot`}
                 value={formatNumber(activeParams.spot0 || meta?.spot0 || 0, 3)}
                 note={
                   activeParams.asof || meta?.lastDate
-                    ? `As of ${formatDeskDate(activeParams.asof || meta!.lastDate)}`
+                    ? `As Of ${formatDeskDate(activeParams.asof || meta!.lastDate)}`
                     : undefined
                 }
                 wide
@@ -408,27 +408,27 @@ export function ForwardtesterPage() {
             </div>
           ) : (
             <p className="font-ui text-sm text-muted">
-              {estimating ? "Estimating…" : "Set inputs to preview average return, volatility, and drift."}
+              {estimating ? "Estimating…" : "Set Inputs To Preview Average Return, Volatility, And Drift."}
             </p>
           )}
         </div>
       </DeskCard>
 
-      {running && !result ? <Loading label="Simulating forward paths…" /> : null}
+      {running && !result ? <Loading label="Simulating Forward Paths…" /> : null}
 
       {result ? (
         <>
           <div className="kpi-grid">
             <KpiCard label="Paths" value={formatNumber(result.nPaths, 0)} />
             <KpiCard
-              label="Trading days"
+              label="Trading Days"
               value={formatNumber(result.nSessions, 0)}
-              note={`${result.tenorDays} calendar days`}
+              note={`${result.tenorDays} Calendar Days`}
             />
-            <KpiCard label="Median terminal" value={formatNumber(result.terminals.p50, 3)} />
-            <KpiCard label="Mean terminal" value={formatNumber(result.terminals.mean, 3)} />
+            <KpiCard label="Median Terminal" value={formatNumber(result.terminals.p50, 3)} />
+            <KpiCard label="Mean Terminal" value={formatNumber(result.terminals.mean, 3)} />
             <KpiCard
-              label="5th to 95th percentile"
+              label="5th To 95th Percentile"
               value={`${formatNumber(result.terminals.p5, 3)} to ${formatNumber(result.terminals.p95, 3)}`}
             />
             <KpiCard label="Runtime" value={`${result.elapsedMs} ms`} />
@@ -451,9 +451,9 @@ export function ForwardtesterPage() {
             }
           >
             <p className="mb-4 font-ui text-sm text-muted">
-              {indexLabel} from {formatDeskDate(result.simulationStart)} to{" "}
-              {formatDeskDate(result.simulationEnd)}. Download Excel for the full path grid with
-              parameters, simulated paths, terminals, and percentile bands.
+              {indexLabel} From {formatDeskDate(result.simulationStart)} To{" "}
+              {formatDeskDate(result.simulationEnd)}. Download Excel For The Full Path Grid With
+              Parameters, Simulated Paths, Terminals, And Percentile Bands.
             </p>
             <PathsChart result={result} />
           </DeskCard>
@@ -464,21 +464,21 @@ export function ForwardtesterPage() {
                 <thead>
                   <tr>
                     <th>Statistic</th>
-                    <th>Index level</th>
+                    <th>Index Level</th>
                   </tr>
                 </thead>
                 <tbody>
                   {(
                     [
                       ["Minimum", result.terminals.min],
-                      ["5th percentile", result.terminals.p5],
-                      ["25th percentile", result.terminals.p25],
+                      ["5th Percentile", result.terminals.p5],
+                      ["25th Percentile", result.terminals.p25],
                       ["Median", result.terminals.p50],
                       ["Mean", result.terminals.mean],
-                      ["75th percentile", result.terminals.p75],
-                      ["95th percentile", result.terminals.p95],
+                      ["75th Percentile", result.terminals.p75],
+                      ["95th Percentile", result.terminals.p95],
                       ["Maximum", result.terminals.max],
-                      ["Standard deviation", result.terminals.stdev],
+                      ["Standard Deviation", result.terminals.stdev],
                     ] as const
                   ).map(([label, value]) => (
                     <tr key={label}>
@@ -511,7 +511,7 @@ function ParamMetric({
     <div className={clsx("param-metric", wide && "param-metric--wide")}>
       <p className="param-metric-label">{label}</p>
       <p className="param-metric-value tabular-nums">{value}</p>
-      {note ? <p className="param-metric-note">{note}</p> : null}
+      <p className="param-metric-note">{note || "\u00a0"}</p>
     </div>
   );
 }

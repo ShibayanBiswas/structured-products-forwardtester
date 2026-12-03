@@ -27,10 +27,10 @@ export function IntelPage() {
       {error ? <ErrorNote message={error} /> : null}
 
       <section className="page-hero fade-up">
-        <p className="desk-card-kicker">Market data</p>
+        <p className="desk-card-kicker">Market Data</p>
         <h2 className="page-hero-title">Index History</h2>
         <p className="page-hero-sub">
-          Settled close history used for live spot and for estimating average return and volatility.
+          Settled Close History Used For Live Spot And For Estimating Average Return And Volatility.
         </p>
       </section>
 
@@ -66,15 +66,15 @@ export function IntelPage() {
                 <td>{meta.index === "sensex" ? "Sensex" : "Nifty"}</td>
               </tr>
               <tr>
-                <td>First close</td>
+                <td>First Close</td>
                 <td>{formatDeskDate(meta.firstDate)}</td>
               </tr>
               <tr>
-                <td>Last close</td>
+                <td>Last Close</td>
                 <td>{formatDeskDate(meta.lastDate)}</td>
               </tr>
               <tr>
-                <td>Current spot</td>
+                <td>Current Spot</td>
                 <td className="tabular-nums">{formatNumber(meta.spot0, 2)}</td>
               </tr>
               <tr>
@@ -84,7 +84,7 @@ export function IntelPage() {
             </tbody>
           </table>
         ) : (
-          <Loading label="Loading index data" />
+          <Loading label="Loading Index Data" />
         )}
       </DeskCard>
     </AppShell>

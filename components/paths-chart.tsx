@@ -171,22 +171,22 @@ export function PathsChart({ result }: { result: PathGenerateResult }) {
           <p className="text-muted">{formatDeskDate(hi.date)}</p>
           <p className="tabular-nums">Median {formatNumber(hi.p50, 2)}</p>
           <p className="tabular-nums text-muted">
-            5th to 95th {formatNumber(hi.p5, 0)} to {formatNumber(hi.p95, 0)}
+            5th To 95th {formatNumber(hi.p5, 0)} to {formatNumber(hi.p95, 0)}
           </p>
         </div>
       ) : null}
 
       <div className="mt-2 flex flex-wrap gap-3 font-ui text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFill }} /> 5th to 95th
+          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFill }} /> 5th To 95th
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFillInner }} /> 25th to 75th
+          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFillInner }} /> 25th To 75th
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-0.5 w-5" style={{ background: medianStroke }} /> Median path
+          <span className="inline-block h-0.5 w-5" style={{ background: medianStroke }} /> Median Path
         </span>
-        <span>Sample paths {result.samplePaths.length}</span>
+        <span>Sample Paths {result.samplePaths.length}</span>
       </div>
     </div>
   );

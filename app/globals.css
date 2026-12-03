@@ -381,19 +381,40 @@ select {
   .param-metric-grid {
     display: grid;
     gap: 0.65rem;
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-auto-rows: 1fr;
+    align-items: stretch;
+  }
+
+  @media (max-width: 900px) {
+    .param-metric-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .param-metric-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 
   .param-metric {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 6.75rem;
     border-radius: 0.8rem;
     border: 1px solid rgba(212, 178, 76, 0.28);
     background: var(--ar-surface);
-    padding: 0.7rem 0.8rem;
+    padding: 0.75rem 0.85rem;
     min-width: 0;
   }
 
   .param-metric--wide {
     grid-column: 1 / -1;
+    min-height: 6.75rem;
   }
 
   .param-metric-label {
@@ -402,15 +423,25 @@ select {
     font-weight: 600;
     color: var(--ar-muted);
     line-height: 1.35;
+    min-height: 2.7em;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
 
   .param-metric-value {
-    margin-top: 0.35rem;
+    margin-top: auto;
+    padding-top: 0.35rem;
     font-family: var(--font-sans);
     font-size: 1.05rem;
     font-weight: 700;
     color: var(--ar-maroon);
     letter-spacing: -0.01em;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   html.dark .param-metric-value {
@@ -418,10 +449,15 @@ select {
   }
 
   .param-metric-note {
-    margin-top: 0.25rem;
+    margin-top: 0.3rem;
+    min-height: 1.2em;
     font-family: var(--font-sans);
     font-size: 11px;
+    line-height: 1.2;
     color: var(--ar-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* Cards */

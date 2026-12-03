@@ -32,8 +32,8 @@ export function HomePage() {
         <p className="desk-card-kicker">Anand Rathi Wealth</p>
         <h2 className="page-hero-title">Structured Products Forwardtester</h2>
         <p className="page-hero-sub">
-          Simulate forward Nifty and Sensex paths from live spot levels. Average return and volatility
-          refresh from market history after each settled session.
+          Simulate Forward Nifty And Sensex Paths From Live Spot Levels. Average Return And Volatility
+          Refresh From Market History After Each Settled Session.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/forwardtester" className="btn-primary inline-flex items-center gap-2">
@@ -48,32 +48,32 @@ export function HomePage() {
         </div>
       </section>
 
-      <DeskCard kicker="Live market" title="Index Snapshot">
+      <DeskCard kicker="Live Market" title="Index Snapshot">
         <div className="kpi-grid">
           <KpiCard
-            label="Nifty spot"
+            label="Nifty Spot"
             value={nifty ? formatNumber(nifty.spot0, 2) : "—"}
-            note={nifty ? `As of ${formatDeskDate(nifty.lastDate)}` : undefined}
+            note={nifty ? `As Of ${formatDeskDate(nifty.lastDate)}` : undefined}
           />
           <KpiCard
-            label="Sensex spot"
+            label="Sensex Spot"
             value={sensex ? formatNumber(sensex.spot0, 2) : "—"}
-            note={sensex ? `As of ${formatDeskDate(sensex.lastDate)}` : undefined}
+            note={sensex ? `As Of ${formatDeskDate(sensex.lastDate)}` : undefined}
           />
           <KpiCard
-            label="Nifty history"
+            label="Nifty History"
             value={nifty ? formatNumber(nifty.nCloses, 0) : "—"}
-            note="Sessions since 2001"
+            note="Sessions Since 2001"
           />
           <KpiCard
-            label="Sensex history"
+            label="Sensex History"
             value={sensex ? formatNumber(sensex.nCloses, 0) : "—"}
-            note="Sessions since 2001"
+            note="Sessions Since 2001"
           />
-          <KpiCard label="Path counts" value="5,000 or 10,000" />
-          <KpiCard label="Default tenor" value="1,940" note="Calendar days" />
+          <KpiCard label="Path Counts" value="5,000 Or 10,000" />
+          <KpiCard label="Default Tenor" value="1,940" note="Calendar Days" />
         </div>
-        {!nifty || !sensex ? <Loading label="Loading market tips" /> : null}
+        {!nifty || !sensex ? <Loading label="Loading Market Tips" /> : null}
       </DeskCard>
     </AppShell>
   );
