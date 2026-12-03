@@ -41,10 +41,13 @@ for (const path of pages) {
       "Current Nifty Spot",
       "Parameter Source",
       "Tenor",
-      "Live Parameters",
     ];
     for (const n of need) {
       if (!text.includes(n)) failures.push({ path, line: `MISSING: ${n}` });
+    }
+    // CSS uppercases the panel title in the DOM text
+    if (!/Live Parameters|LIVE PARAMETERS/i.test(text)) {
+      failures.push({ path, line: "MISSING: Live Parameters" });
     }
   }
 

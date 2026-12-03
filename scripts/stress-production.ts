@@ -81,9 +81,9 @@ async function validateXlsxBuffer(buf: ArrayBuffer, expectPaths: number, expectI
     const xml = await zip.file(`xl/worksheets/sheet${i + 1}.xml`)!.async("string");
     const rows = (xml.match(/<row /g) || []).length;
     simRows += Math.max(0, rows - 1);
-    const headerRow = xml.match(/<row r="1">([\s\S]*?)<\/row>/);
+    const headerRow = xml.match(/<row r="1"[^>]*>([\s\S]*?)<\/row>/);
     if (headerRow) {
-      const cols = (headerRow[1]!.match(/<c /g) || []).length;
+      const cols = (headerRow[1]!.match(/<c[\s>]/g) || []).length;
       if (cols > simCols) simCols = cols;
     }
   }
