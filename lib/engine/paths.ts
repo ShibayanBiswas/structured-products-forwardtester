@@ -43,11 +43,20 @@ export function resolveGbmParams(req: PathGenerateRequest): GbmParams {
   return estimateGbmParams(bars, spot0, asof, "historical");
 }
 
-export function generatePaths(req: PathGenerateRequest): PathGenerateResult {
-  const t0 = Date.now();
+export type SimulationWindow = {
+  index: PathGenerateRequest["index"];
+  nPaths: number;
+  tenorDays: number;
+  params: GbmParams;
+  dates: string[];
+  simulationStart: string;
+  simulationEnd: string;
+};
+
+/** Resolve GBM params + weekday horizon (shared by generate + Excel export). */
+export function prepareSimulation(req: PathGenerateRequest): SimulationWindow {
   const nPaths = req.nPaths === 10000 ? 10000 : 5000;
   const tenorDays = Math.max(1, Math.floor(req.tenorDays || 1940));
-
   const params = resolveGbmParams(req);
   const simulationStart = params.asof;
   const simulationEnd = pathEndCalendar(simulationStart, tenorDays);
@@ -55,7 +64,21 @@ export function generatePaths(req: PathGenerateRequest): PathGenerateResult {
   if (dates.length < 2) {
     throw new Error("Tenor window produced fewer than 2 weekday sessions");
   }
+  return {
+    index: req.index,
+    nPaths,
+    tenorDays,
+    params,
+    dates,
+    simulationStart,
+    simulationEnd,
+  };
+}
 
+export function generatePaths(req: PathGenerateRequest): PathGenerateResult {
+  const t0 = Date.now();
+  const sim = prepareSimulation(req);
+  const { nPaths, tenorDays, params, dates, simulationStart, simulationEnd } = sim;
   const nSessions = dates.length;
   const bandIdx = evenlySpacedIndices(nSessions, Math.min(BAND_POINTS, nSessions));
   const sampleIdx = evenlySpacedIndices(nSessions, Math.min(SAMPLE_PATH_POINTS, nSessions));

@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { clsx } from "clsx";
-import { Play, RotateCcw, Route, Sigma } from "lucide-react";
+import { Download, Play, RotateCcw, Route, Sigma } from "lucide-react";
 
 import { AppShell } from "@/components/app-shell";
 import { PathsChart } from "@/components/paths-chart";
 import { useToast } from "@/components/toast";
 import { DeskCard, ErrorNote, KpiCard, Loading } from "@/components/ui";
-import { estimateParams, fetchMarketMeta, generatePaths } from "@/lib/client-api";
+import { downloadPathsExcel, estimateParams, fetchMarketMeta, generatePaths } from "@/lib/client-api";
 import { todayIsoIST } from "@/lib/dates";
 import {
   annualiseMu,
@@ -22,6 +22,7 @@ import type {
   IndexKind,
   MarketMeta,
   PathCount,
+  PathGenerateRequest,
   PathGenerateResult,
 } from "@/lib/types";
 
@@ -40,9 +41,11 @@ export function ForwardtesterPage() {
   const [meta, setMeta] = useState<MarketMeta | null>(null);
   const [preview, setPreview] = useState<{ mu: number; sigma: number; drift: number } | null>(null);
   const [running, setRunning] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PathGenerateResult | null>(null);
+  const [lastRequest, setLastRequest] = useState<PathGenerateRequest | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -96,38 +99,45 @@ export function ForwardtesterPage() {
     setMuText("");
     setSigmaText("");
     setResult(null);
+    setLastRequest(null);
     setError(null);
   };
 
-  const onRun = async () => {
+  const buildRequest = (): PathGenerateRequest | null => {
     const tenor = Number(tenorDays);
-    if (!Number.isFinite(tenor) || tenor < 1) {
+    if (!Number.isFinite(tenor) || tenor < 1) return null;
+    if (mode === "manual") {
+      return {
+        index,
+        nPaths,
+        tenorDays: tenor,
+        mode: "manual",
+        mu: Number(muText),
+        sigma: Number(sigmaText),
+      };
+    }
+    return {
+      index,
+      nPaths,
+      tenorDays: tenor,
+      mode: "historical",
+      startDate,
+      endDate,
+    };
+  };
+
+  const onRun = async () => {
+    const payload = buildRequest();
+    if (!payload) {
       toast("error", "Invalid tenor", "Enter a positive tenor in calendar days");
       return;
     }
     setRunning(true);
     setError(null);
     try {
-      const payload =
-        mode === "manual"
-          ? {
-              index,
-              nPaths,
-              tenorDays: tenor,
-              mode: "manual" as const,
-              mu: Number(muText),
-              sigma: Number(sigmaText),
-            }
-          : {
-              index,
-              nPaths,
-              tenorDays: tenor,
-              mode: "historical" as const,
-              startDate,
-              endDate,
-            };
       const out = await generatePaths(payload);
       setResult(out);
+      setLastRequest(payload);
       toast(
         "success",
         "Paths generated",
@@ -139,6 +149,28 @@ export function ForwardtesterPage() {
       toast("error", "Generation failed", msg);
     } finally {
       setRunning(false);
+    }
+  };
+
+  const onDownload = async () => {
+    const payload = lastRequest ?? buildRequest();
+    if (!payload) {
+      toast("error", "Nothing to export", "Generate paths first");
+      return;
+    }
+    setDownloading(true);
+    try {
+      await downloadPathsExcel(payload);
+      toast(
+        "success",
+        "Excel downloaded",
+        `${payload.nPaths.toLocaleString("en-IN")} paths · full trading-day grid`,
+      );
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : "Download failed";
+      toast("error", "Download failed", msg);
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -338,10 +370,26 @@ export function ForwardtesterPage() {
             <KpiCard label="Runtime" value={`${result.elapsedMs} ms`} />
           </div>
 
-          <DeskCard kicker="Fan chart" title="Path Distribution" icon={Route}>
+          <DeskCard
+            kicker="Fan chart"
+            title="Path Distribution"
+            icon={Route}
+            actions={
+              <button
+                type="button"
+                className="btn-ghost"
+                disabled={downloading || running}
+                onClick={() => void onDownload()}
+              >
+                {downloading ? <span className="spinner" aria-hidden /> : <Download className="h-3.5 w-3.5" />}
+                {downloading ? "Building Excel…" : "Download Excel"}
+              </button>
+            }
+          >
             <p className="mb-4 font-ui text-sm text-muted">
               {result.index.toUpperCase()} · {formatDeskDate(result.simulationStart)} →{" "}
-              {formatDeskDate(result.simulationEnd)} · S_t = S₀ · exp(drift + σ·Z)
+              {formatDeskDate(result.simulationEnd)} · S_t = S₀ · exp(drift + σ·Z). Download Excel for the full
+              Path × trading-date grid (Parameters, Simulated Paths, Terminals, Percentile Bands).
             </p>
             <PathsChart result={result} />
           </DeskCard>

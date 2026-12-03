@@ -17,6 +17,7 @@ UI matches the [Structured Products Backtester](https://structured-products-back
 | Paths | 5,000 / 10,000 |
 | Tenor | Calendar days (default **1,940**) |
 | μ / σ | Historical window (from **2001-01-01**) **or** manual daily entry |
+| Export | **Download Excel** — Parameters, full Path × date grid, Terminals, Percentile Bands |
 
 ## Quick start
 

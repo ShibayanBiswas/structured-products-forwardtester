@@ -11,3 +11,8 @@ next-env.d.ts
 ~$*
 .playwright-mcp
 shots
+
+.vercel
+.env*
+
+*.xlsx

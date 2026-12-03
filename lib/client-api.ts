@@ -35,3 +35,12 @@ export async function generatePaths(body: PathGenerateRequest): Promise<PathGene
   });
   return readJson(res);
 }
+
+/**
+ * Build + download the full Simulated Paths workbook in the browser
+ * (avoids Vercel serverless response size limits on large path grids).
+ */
+export async function downloadPathsExcel(body: PathGenerateRequest): Promise<void> {
+  const { downloadPathsWorkbook } = await import("@/lib/export/paths-xlsx");
+  await downloadPathsWorkbook(body);
+}
