@@ -29,6 +29,10 @@ npm run dev    # http://localhost:3011
 
 Stack: Next.js 15 App Router, TypeScript, Tailwind, Vercel (`bom1`).
 
+- Live: https://structured-products-forwardtester.vercel.app  
+- Repo: https://github.com/ShibayanBiswas/structured-products-forwardtester  
+- Vercel: https://vercel.com/shibayan-biswas-projects/structured-products-forwardtester
+
 ```bash
 vercel --prod
 ```
