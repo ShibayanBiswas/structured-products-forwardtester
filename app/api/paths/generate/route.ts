@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { generatePaths } from "@/lib/engine/paths";
+import { ensureMarketSynced } from "@/lib/market";
 import type { IndexKind, PathCount, PathGenerateRequest } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -8,6 +9,7 @@ export const maxDuration = 60;
 
 export async function POST(req: Request) {
   try {
+    await ensureMarketSynced();
     const body = (await req.json()) as Partial<PathGenerateRequest>;
     const index: IndexKind = body.index === "sensex" ? "sensex" : "nifty";
     const nPaths: PathCount = body.nPaths === 10000 ? 10000 : 5000;
@@ -28,6 +30,7 @@ export async function POST(req: Request) {
       mu: body.mu,
       sigma: body.sigma,
       spot0: body.spot0,
+      asof: body.asof,
     });
 
     return NextResponse.json(result);

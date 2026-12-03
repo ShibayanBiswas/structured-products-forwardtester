@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { marketMeta } from "@/lib/market";
+import { ensureMarketSynced, marketMeta } from "@/lib/market";
 import type { IndexKind } from "@/lib/types";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
-export function GET(req: Request) {
+export async function GET(req: Request) {
   try {
+    await ensureMarketSynced();
     const url = new URL(req.url);
     const raw = (url.searchParams.get("index") || "nifty").toLowerCase();
     const index: IndexKind = raw === "sensex" ? "sensex" : "nifty";

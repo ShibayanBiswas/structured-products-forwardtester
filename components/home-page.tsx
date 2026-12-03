@@ -30,9 +30,9 @@ export function HomePage() {
 
       <DeskCard kicker="Desk" title="Structured Products Forwardtester">
         <p className="max-w-3xl font-ui text-sm leading-relaxed text-muted">
-          Monte Carlo GBM paths for Nifty and Sensex, with μ/σ estimated from history since 2001-01-01
-          or entered manually. Same Anand Rathi desk UI language as the Structured Products Backtester;
-          path math follows the Gift AIF Forwardtester.
+          Monte Carlo GBM paths for Nifty and Sensex. Spot₀ and μ/σ refresh from Yahoo each session
+          (weekday cron after NSE close). Same Anand Rathi desk UI as the Backtester; path math follows
+          the Gift AIF Forwardtester.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/forwardtester" className="btn-primary inline-flex items-center gap-2">

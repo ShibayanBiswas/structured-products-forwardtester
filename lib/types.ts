@@ -68,6 +68,8 @@ export type PathGenerateRequest = {
   sigma?: number;
   /** Optional override for starting spot. Default = latest index close. */
   spot0?: number;
+  /** Optional as-of date for path start (locks download parity with a prior run). */
+  asof?: string;
 };
 
 export type PathGenerateResult = {

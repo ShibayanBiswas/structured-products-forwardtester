@@ -16,3 +16,4 @@ shots
 .env*
 
 *.xlsx
+scripts/_verify-paths.xlsx

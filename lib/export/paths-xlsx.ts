@@ -117,10 +117,13 @@ export async function buildPathsWorkbook(req: PathGenerateRequest): Promise<Arra
   hdr.commit();
 
   const paramRows: Array<[string, string | number, string | undefined]> = [
-    [`Current ${indexLabel} Spot`, params.spot0, "#,##0.00"],
-    ["Daily Average Return (μ)", params.meanReturn, "0.0000%"],
-    ["Daily Standard Deviation (σ)", params.stdDev, "0.00%"],
-    ["Drift (μ − ½σ²)", params.drift, "0.000000"],
+    [`Current ${indexLabel} Spot`, params.spot0, "#,##0.000"],
+    ["Daily Average Return (μ)", params.meanReturn, "0.000%"],
+    ["Daily Standard Deviation (σ)", params.stdDev, "0.000%"],
+    ["Drift (μ − ½σ²)", params.drift, "0.000%"],
+    ["Ann. μ (×252)", params.meanReturn * 252, "0.000%"],
+    ["Ann. σ (×√252)", params.stdDev * Math.sqrt(252), "0.000%"],
+    ["Ann. Drift (×252)", params.drift * 252, "0.000%"],
     ["μ / σ mode", params.mode, undefined],
     ["Estimation Start", deskDate(params.firstDate), undefined],
     ["Estimation End", deskDate(params.lastDate), undefined],

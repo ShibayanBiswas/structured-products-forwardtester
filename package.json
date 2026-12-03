@@ -10,7 +10,9 @@
     "build": "next build",
     "start": "next start --port 3011",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify": "tsx scripts/verify-gbm.ts",
+    "verify:gbm": "tsx scripts/verify-gbm.ts"
   },
   "dependencies": {
     "buffer": "^6.0.3",
@@ -35,6 +37,7 @@
     "eslint-config-next": "15.5.23",
     "postcss": "8.5.6",
     "tailwindcss": "3.4.17",
+    "tsx": "^4.20.4",
     "typescript": "5.9.2"
   }
 }

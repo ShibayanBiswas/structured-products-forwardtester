@@ -18,6 +18,13 @@ UI matches the [Structured Products Backtester](https://structured-products-back
 | Tenor | Calendar days (default **1,940**) |
 | μ / σ | Historical window (from **2001-01-01**) **or** manual daily entry |
 | Export | **Download Excel** — Parameters, full Path × date grid, Terminals, Percentile Bands |
+| Spot / μ / σ | Yahoo sync on every API hit (15m TTL) + weekday cron **11:30 UTC** (`/api/sync`) |
+
+Display/input rates use **3 decimal places**. Ann. block shows **μ / σ / Drift**.
+
+```bash
+npm run verify   # local accuracy + sync + generate + Excel pipeline
+```
 
 ## Quick start
 

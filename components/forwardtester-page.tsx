@@ -11,11 +11,14 @@ import { DeskCard, ErrorNote, KpiCard, Loading } from "@/components/ui";
 import { downloadPathsExcel, estimateParams, fetchMarketMeta, generatePaths } from "@/lib/client-api";
 import { todayIsoIST } from "@/lib/dates";
 import {
+  annualiseDrift,
   annualiseMu,
   annualiseSigma,
   formatDeskDate,
   formatNumber,
   formatPct,
+  formatPctInput,
+  parsePctInput,
 } from "@/lib/format";
 import type {
   GbmMode,
@@ -36,16 +39,18 @@ export function ForwardtesterPage() {
   const [mode, setMode] = useState<GbmMode>("historical");
   const [startDate, setStartDate] = useState(DEFAULT_START);
   const [endDate, setEndDate] = useState(todayIsoIST());
-  const [muText, setMuText] = useState("");
-  const [sigmaText, setSigmaText] = useState("");
+  /** Manual inputs stored as daily % text with 3 decimals (e.g. "0.054"). */
+  const [muPctText, setMuPctText] = useState("");
+  const [sigmaPctText, setSigmaPctText] = useState("");
   const [meta, setMeta] = useState<MarketMeta | null>(null);
-  const [preview, setPreview] = useState<{ mu: number; sigma: number; drift: number } | null>(null);
+  const [preview, setPreview] = useState<{ mu: number; sigma: number; drift: number; spot0: number; asof: string } | null>(
+    null,
+  );
   const [running, setRunning] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [estimating, setEstimating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PathGenerateResult | null>(null);
-  const [lastRequest, setLastRequest] = useState<PathGenerateRequest | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -53,7 +58,8 @@ export function ForwardtesterPage() {
       .then((m) => {
         if (cancelled) return;
         setMeta(m);
-        setEndDate((prev) => (prev > m.lastDate ? m.lastDate : prev || m.lastDate));
+        // Keep estimation end pinned to the live tip so μ/σ stay dynamic.
+        setEndDate(m.lastDate);
       })
       .catch((e: Error) => {
         if (!cancelled) setError(e.message);
@@ -68,9 +74,15 @@ export function ForwardtesterPage() {
     setEstimating(true);
     try {
       const p = await estimateParams({ index, startDate, endDate });
-      setPreview({ mu: p.meanReturn, sigma: p.stdDev, drift: p.drift });
-      setMuText(String(p.meanReturn));
-      setSigmaText(String(p.stdDev));
+      setPreview({
+        mu: p.meanReturn,
+        sigma: p.stdDev,
+        drift: p.drift,
+        spot0: p.spot0,
+        asof: p.asof,
+      });
+      setMuPctText(formatPctInput(p.meanReturn, 3));
+      setSigmaPctText(formatPctInput(p.stdDev, 3));
       setError(null);
     } catch (e) {
       setPreview(null);
@@ -96,10 +108,9 @@ export function ForwardtesterPage() {
     setMode("historical");
     setStartDate(DEFAULT_START);
     setEndDate(meta?.lastDate ?? todayIsoIST());
-    setMuText("");
-    setSigmaText("");
+    setMuPctText("");
+    setSigmaPctText("");
     setResult(null);
-    setLastRequest(null);
     setError(null);
   };
 
@@ -107,13 +118,18 @@ export function ForwardtesterPage() {
     const tenor = Number(tenorDays);
     if (!Number.isFinite(tenor) || tenor < 1) return null;
     if (mode === "manual") {
+      const mu = parsePctInput(muPctText);
+      const sigma = parsePctInput(sigmaPctText);
+      if (!Number.isFinite(mu) || !Number.isFinite(sigma) || sigma < 0) return null;
       return {
         index,
         nPaths,
         tenorDays: tenor,
         mode: "manual",
-        mu: Number(muText),
-        sigma: Number(sigmaText),
+        mu,
+        sigma,
+        spot0: meta?.spot0,
+        asof: meta?.lastDate,
       };
     }
     return {
@@ -129,7 +145,7 @@ export function ForwardtesterPage() {
   const onRun = async () => {
     const payload = buildRequest();
     if (!payload) {
-      toast("error", "Invalid tenor", "Enter a positive tenor in calendar days");
+      toast("error", "Invalid inputs", "Check tenor and μ / σ entries");
       return;
     }
     setRunning(true);
@@ -137,7 +153,8 @@ export function ForwardtesterPage() {
     try {
       const out = await generatePaths(payload);
       setResult(out);
-      setLastRequest(payload);
+      setMuPctText(formatPctInput(out.params.meanReturn, 3));
+      setSigmaPctText(formatPctInput(out.params.stdDev, 3));
       toast(
         "success",
         "Paths generated",
@@ -153,11 +170,21 @@ export function ForwardtesterPage() {
   };
 
   const onDownload = async () => {
-    const payload = lastRequest ?? buildRequest();
-    if (!payload) {
+    if (!result) {
       toast("error", "Nothing to export", "Generate paths first");
       return;
     }
+    // Lock exact run params so Excel matches the on-screen simulation (incl. live spot).
+    const payload: PathGenerateRequest = {
+      index: result.index,
+      nPaths: result.nPaths === 10000 ? 10000 : 5000,
+      tenorDays: result.tenorDays,
+      mode: "manual",
+      mu: result.params.meanReturn,
+      sigma: result.params.stdDev,
+      spot0: result.params.spot0,
+      asof: result.params.asof,
+    };
     setDownloading(true);
     try {
       await downloadPathsExcel(payload);
@@ -181,15 +208,23 @@ export function ForwardtesterPage() {
         meanReturn: preview.mu,
         stdDev: preview.sigma,
         drift: preview.drift,
+        spot0: preview.spot0,
+        asof: preview.asof,
       };
     }
-    const mu = Number(muText);
-    const sigma = Number(sigmaText);
-    if (Number.isFinite(mu) && Number.isFinite(sigma)) {
-      return { meanReturn: mu, stdDev: sigma, drift: mu - 0.5 * sigma * sigma };
+    const mu = parsePctInput(muPctText);
+    const sigma = parsePctInput(sigmaPctText);
+    if (Number.isFinite(mu) && Number.isFinite(sigma) && sigma >= 0) {
+      return {
+        meanReturn: mu,
+        stdDev: sigma,
+        drift: mu - 0.5 * sigma * sigma,
+        spot0: meta?.spot0 ?? 0,
+        asof: meta?.lastDate ?? "",
+      };
     }
     return null;
-  }, [result, mode, preview, muText, sigmaText]);
+  }, [result, mode, preview, muPctText, sigmaPctText, meta]);
 
   return (
     <AppShell>
@@ -282,30 +317,40 @@ export function ForwardtesterPage() {
                     onChange={(e) => setEndDate(e.target.value || meta?.lastDate || todayIsoIST())}
                   />
                   <p className="mt-1 font-ui text-[11px] text-muted">
-                    Window since 2001-01-01 · spot₀ stays the latest {index.toUpperCase()} close
+                    Auto-synced to latest settled close · spot₀ / μ / σ refresh with the tip
                     {estimating ? " · estimating…" : ""}
                   </p>
                 </Field>
               </>
             ) : (
               <>
-                <Field label="Daily μ (mean return)">
+                <Field label="Daily μ (%)">
                   <input
                     className="desk-input"
                     inputMode="decimal"
-                    value={muText}
-                    onChange={(e) => setMuText(e.target.value)}
-                    placeholder="e.g. 0.00045"
+                    value={muPctText}
+                    onChange={(e) => setMuPctText(e.target.value)}
+                    onBlur={() => {
+                      const v = parsePctInput(muPctText);
+                      if (Number.isFinite(v)) setMuPctText(formatPctInput(v, 3));
+                    }}
+                    placeholder="e.g. 0.054"
                   />
+                  <p className="mt-1 font-ui text-[11px] text-muted">3 decimal places · daily percent</p>
                 </Field>
-                <Field label="Daily σ (stdev)">
+                <Field label="Daily σ (%)">
                   <input
                     className="desk-input"
                     inputMode="decimal"
-                    value={sigmaText}
-                    onChange={(e) => setSigmaText(e.target.value)}
-                    placeholder="e.g. 0.012"
+                    value={sigmaPctText}
+                    onChange={(e) => setSigmaPctText(e.target.value)}
+                    onBlur={() => {
+                      const v = parsePctInput(sigmaPctText);
+                      if (Number.isFinite(v) && v >= 0) setSigmaPctText(formatPctInput(v, 3));
+                    }}
+                    placeholder="e.g. 1.324"
                   />
+                  <p className="mt-1 font-ui text-[11px] text-muted">3 decimal places · daily percent</p>
                 </Field>
               </>
             )}
@@ -319,29 +364,32 @@ export function ForwardtesterPage() {
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px]">
                   <div>
                     <dt className="text-muted">μ daily</dt>
-                    <dd className="tabular-nums font-medium">{formatPct(activeParams.meanReturn, 4)}</dd>
+                    <dd className="tabular-nums font-medium">{formatPct(activeParams.meanReturn, 3)}</dd>
                   </div>
                   <div>
                     <dt className="text-muted">σ daily</dt>
-                    <dd className="tabular-nums font-medium">{formatPct(activeParams.stdDev, 4)}</dd>
+                    <dd className="tabular-nums font-medium">{formatPct(activeParams.stdDev, 3)}</dd>
                   </div>
                   <div>
                     <dt className="text-muted">Drift μ − ½σ²</dt>
-                    <dd className="tabular-nums font-medium">{formatPct(activeParams.drift, 4)}</dd>
+                    <dd className="tabular-nums font-medium">{formatPct(activeParams.drift, 3)}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">≈ Ann. μ / σ</dt>
+                    <dt className="text-muted">≈ Ann. μ / σ / Drift</dt>
                     <dd className="tabular-nums font-medium">
-                      {formatPct(annualiseMu(activeParams.meanReturn), 2)} /{" "}
-                      {formatPct(annualiseSigma(activeParams.stdDev), 2)}
+                      {formatPct(annualiseMu(activeParams.meanReturn), 3)} /{" "}
+                      {formatPct(annualiseSigma(activeParams.stdDev), 3)} /{" "}
+                      {formatPct(annualiseDrift(activeParams.drift), 3)}
                     </dd>
                   </div>
                   <div className="col-span-2">
                     <dt className="text-muted">Spot₀ ({index.toUpperCase()})</dt>
                     <dd className="tabular-nums font-medium">
-                      {formatNumber(result?.params.spot0 ?? meta?.spot0 ?? 0, 2)}
-                      {meta ? (
-                        <span className="ml-2 text-muted">as of {formatDeskDate(meta.lastDate)}</span>
+                      {formatNumber(activeParams.spot0 || meta?.spot0 || 0, 3)}
+                      {activeParams.asof || meta?.lastDate ? (
+                        <span className="ml-2 text-muted">
+                          as of {formatDeskDate(activeParams.asof || meta!.lastDate)}
+                        </span>
                       ) : null}
                     </dd>
                   </div>
@@ -361,11 +409,11 @@ export function ForwardtesterPage() {
           <div className="kpi-grid">
             <KpiCard label="Paths" value={formatNumber(result.nPaths, 0)} />
             <KpiCard label="Sessions" value={formatNumber(result.nSessions, 0)} note={`${result.tenorDays} calendar days`} />
-            <KpiCard label="Median terminal" value={formatNumber(result.terminals.p50, 2)} />
-            <KpiCard label="Mean terminal" value={formatNumber(result.terminals.mean, 2)} />
+            <KpiCard label="Median terminal" value={formatNumber(result.terminals.p50, 3)} />
+            <KpiCard label="Mean terminal" value={formatNumber(result.terminals.mean, 3)} />
             <KpiCard
               label="P5 – P95"
-              value={`${formatNumber(result.terminals.p5, 0)} – ${formatNumber(result.terminals.p95, 0)}`}
+              value={`${formatNumber(result.terminals.p5, 3)} – ${formatNumber(result.terminals.p95, 3)}`}
             />
             <KpiCard label="Runtime" value={`${result.elapsedMs} ms`} />
           </div>
@@ -419,7 +467,7 @@ export function ForwardtesterPage() {
                   ).map(([label, value]) => (
                     <tr key={label}>
                       <td>{label}</td>
-                      <td className="tabular-nums">{formatNumber(value, 2)}</td>
+                      <td className="tabular-nums">{formatNumber(value, 3)}</td>
                     </tr>
                   ))}
                 </tbody>

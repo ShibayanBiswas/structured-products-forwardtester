@@ -46,3 +46,39 @@ export function todayIsoIST(): string {
     day: "2-digit",
   }).format(new Date());
 }
+
+/** IST wall-clock parts for settlement checks. */
+export function nowISTParts(now = new Date()): { dateKey: string; hour: number; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "00";
+  return {
+    dateKey: `${get("year")}-${get("month")}-${get("day")}`,
+    hour: Number(get("hour")),
+    minute: Number(get("minute")),
+  };
+}
+
+/**
+ * Latest IST calendar day whose cash close is final.
+ * NSE closes 15:30 IST; treat settled only after 16:00 IST (Gift AIF parity).
+ */
+export function lastSettledSessionDay(now = new Date()): string {
+  const { dateKey, hour, minute } = nowISTParts(now);
+  if (hour > 16 || (hour === 16 && minute >= 0)) return dateKey;
+  return addCalendarDays(dateKey, -1);
+}
+
+/** Round to fixed decimal places (half-up via numeric string). */
+export function roundTo(n: number, digits: number): number {
+  if (!Number.isFinite(n)) return n;
+  const f = 10 ** digits;
+  return Math.round(n * f) / f;
+}

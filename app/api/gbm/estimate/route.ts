@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 
 import { resolveGbmParams } from "@/lib/engine/paths";
+import { ensureMarketSynced } from "@/lib/market";
 import type { IndexKind } from "@/lib/types";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 export async function POST(req: Request) {
   try {
+    await ensureMarketSynced();
     const body = await req.json();
     const index: IndexKind = body.index === "sensex" ? "sensex" : "nifty";
     const params = resolveGbmParams({

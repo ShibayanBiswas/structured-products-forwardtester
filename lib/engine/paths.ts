@@ -22,7 +22,7 @@ const SAMPLE_PATH_POINTS = 120;
 export function resolveGbmParams(req: PathGenerateRequest): GbmParams {
   const tip = latestSpot(req.index);
   const spot0 = req.spot0 != null && req.spot0 > 0 ? req.spot0 : tip.close;
-  const asof = tip.date;
+  const asof = (req.asof?.trim() || tip.date).slice(0, 10);
 
   if (req.mode === "manual") {
     if (req.mu == null || req.sigma == null) {
