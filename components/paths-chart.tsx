@@ -94,7 +94,7 @@ export function PathsChart({ result }: { result: PathGenerateResult }) {
 
   return (
     <div ref={ref} className="relative w-full">
-      <svg width={w} height={H} className="block w-full overflow-visible" role="img" aria-label="Monte Carlo path fan chart">
+      <svg width={w} height={H} className="block w-full overflow-visible" role="img" aria-label="Forward path fan chart">
         {yTicks.map((t) => {
           const y = yAt(t);
           return (
@@ -169,19 +169,19 @@ export function PathsChart({ result }: { result: PathGenerateResult }) {
       {hi ? (
         <div className="pointer-events-none absolute right-3 top-3 rounded-xl border border-[color:var(--ar-border)] bg-[color:var(--ar-surface)] px-3 py-2 font-ui text-[11px] shadow-sm">
           <p className="text-muted">{formatDeskDate(hi.date)}</p>
-          <p className="tabular-nums">P50 {formatNumber(hi.p50, 2)}</p>
+          <p className="tabular-nums">Median {formatNumber(hi.p50, 2)}</p>
           <p className="tabular-nums text-muted">
-            P5–P95 {formatNumber(hi.p5, 0)} – {formatNumber(hi.p95, 0)}
+            5th to 95th {formatNumber(hi.p5, 0)} to {formatNumber(hi.p95, 0)}
           </p>
         </div>
       ) : null}
 
       <div className="mt-2 flex flex-wrap gap-3 font-ui text-[11px] text-muted">
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFill }} /> P5–P95
+          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFill }} /> 5th to 95th
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFillInner }} /> P25–P75
+          <span className="inline-block h-2 w-5 rounded-sm" style={{ background: bandFillInner }} /> 25th to 75th
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block h-0.5 w-5" style={{ background: medianStroke }} /> Median path

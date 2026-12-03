@@ -321,35 +321,124 @@ select {
   .page-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 1.25rem;
-    border: 1px solid rgba(212, 178, 76, 0.3);
-    padding: 1.4rem 1.5rem;
-    background: linear-gradient(120deg, rgba(212, 178, 76, 0.1) 0%, var(--ar-surface) 45%, rgba(122, 30, 44, 0.05) 100%);
+    border-radius: 1.35rem;
+    border: 1px solid rgba(212, 178, 76, 0.35);
+    padding: 1.55rem 1.65rem 1.7rem;
+    background:
+      radial-gradient(ellipse 55% 80% at 0% 0%, rgba(212, 178, 76, 0.16), transparent 55%),
+      radial-gradient(ellipse 40% 70% at 100% 100%, rgba(122, 30, 44, 0.07), transparent 50%),
+      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
     box-shadow: var(--ar-shadow);
   }
 
+  .page-hero::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--ar-gold), #7a1e2c, var(--ar-gold), transparent);
+    pointer-events: none;
+  }
+
   .page-hero-title {
-    font-size: clamp(1.4rem, 1.2vw + 1rem, 2rem);
+    margin-top: 0.35rem;
+    font-size: clamp(1.55rem, 1.4vw + 1.05rem, 2.15rem);
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
   }
 
   .page-hero-sub {
-    margin-top: 0.35rem;
-    max-width: 62rem;
+    margin-top: 0.55rem;
+    max-width: 46rem;
     font-family: var(--font-sans);
-    font-size: 0.85rem;
-    line-height: 1.6;
+    font-size: 0.9rem;
+    line-height: 1.65;
+    color: var(--ar-muted);
+  }
+
+  .param-panel {
+    border-radius: 1rem;
+    border: 1px solid rgba(212, 178, 76, 0.35);
+    background:
+      linear-gradient(135deg, rgba(212, 178, 76, 0.08) 0%, transparent 42%),
+      var(--ar-panel);
+    padding: 1rem 1.1rem 1.15rem;
+  }
+
+  .param-panel-title {
+    margin-bottom: 0.85rem;
+    font-family: var(--font-sans);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ar-gold-dark);
+  }
+
+  .param-metric-grid {
+    display: grid;
+    gap: 0.65rem;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  }
+
+  .param-metric {
+    border-radius: 0.8rem;
+    border: 1px solid rgba(212, 178, 76, 0.28);
+    background: var(--ar-surface);
+    padding: 0.7rem 0.8rem;
+    min-width: 0;
+  }
+
+  .param-metric--wide {
+    grid-column: 1 / -1;
+  }
+
+  .param-metric-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ar-muted);
+    line-height: 1.35;
+  }
+
+  .param-metric-value {
+    margin-top: 0.35rem;
+    font-family: var(--font-sans);
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--ar-maroon);
+    letter-spacing: -0.01em;
+  }
+
+  html.dark .param-metric-value {
+    color: var(--ar-gold-dark);
+  }
+
+  .param-metric-note {
+    margin-top: 0.25rem;
+    font-family: var(--font-sans);
+    font-size: 11px;
     color: var(--ar-muted);
   }
 
   /* Cards */
   .desk-card {
     overflow: hidden;
-    border-radius: 1rem;
-    border: 1px solid rgba(212, 178, 76, 0.25);
-    background: linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
+    border-radius: 1.15rem;
+    border: 1px solid rgba(212, 178, 76, 0.3);
+    background:
+      linear-gradient(165deg, rgba(255, 255, 255, 0.55) 0%, transparent 28%),
+      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
     box-shadow: var(--ar-shadow);
+  }
+
+  html.dark .desk-card {
+    background:
+      linear-gradient(165deg, rgba(212, 178, 76, 0.06) 0%, transparent 30%),
+      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
   }
 
   .desk-card-head {
@@ -358,9 +447,9 @@ select {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 0.9rem 1.15rem;
-    border-bottom: 1px solid rgba(212, 178, 76, 0.2);
-    background: linear-gradient(90deg, rgba(212, 178, 76, 0.07), transparent 72%);
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid rgba(212, 178, 76, 0.22);
+    background: linear-gradient(90deg, rgba(212, 178, 76, 0.1), transparent 70%);
   }
 
   .desk-card-title {

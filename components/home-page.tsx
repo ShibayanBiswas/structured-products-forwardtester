@@ -28,11 +28,12 @@ export function HomePage() {
     <AppShell>
       {error ? <ErrorNote message={error} /> : null}
 
-      <DeskCard kicker="Desk" title="Structured Products Forwardtester">
-        <p className="max-w-3xl font-ui text-sm leading-relaxed text-muted">
-          Monte Carlo GBM paths for Nifty and Sensex. Spot₀ and μ/σ refresh from Yahoo each session
-          (weekday cron after NSE close). Same Anand Rathi desk UI as the Backtester; path math follows
-          the Gift AIF Forwardtester.
+      <section className="page-hero fade-up">
+        <p className="desk-card-kicker">Anand Rathi Wealth</p>
+        <h2 className="page-hero-title">Structured Products Forwardtester</h2>
+        <p className="page-hero-sub">
+          Simulate forward Nifty and Sensex paths from live spot levels. Average return and volatility
+          refresh from market history after each settled session.
         </p>
         <div className="mt-5 flex flex-wrap gap-3">
           <Link href="/forwardtester" className="btn-primary inline-flex items-center gap-2">
@@ -45,26 +46,35 @@ export function HomePage() {
             Market Intel
           </Link>
         </div>
+      </section>
+
+      <DeskCard kicker="Live market" title="Index Snapshot">
+        <div className="kpi-grid">
+          <KpiCard
+            label="Nifty spot"
+            value={nifty ? formatNumber(nifty.spot0, 2) : "—"}
+            note={nifty ? `As of ${formatDeskDate(nifty.lastDate)}` : undefined}
+          />
+          <KpiCard
+            label="Sensex spot"
+            value={sensex ? formatNumber(sensex.spot0, 2) : "—"}
+            note={sensex ? `As of ${formatDeskDate(sensex.lastDate)}` : undefined}
+          />
+          <KpiCard
+            label="Nifty history"
+            value={nifty ? formatNumber(nifty.nCloses, 0) : "—"}
+            note="Sessions since 2001"
+          />
+          <KpiCard
+            label="Sensex history"
+            value={sensex ? formatNumber(sensex.nCloses, 0) : "—"}
+            note="Sessions since 2001"
+          />
+          <KpiCard label="Path counts" value="5,000 or 10,000" />
+          <KpiCard label="Default tenor" value="1,940" note="Calendar days" />
+        </div>
+        {!nifty || !sensex ? <Loading label="Loading market tips" /> : null}
       </DeskCard>
-
-      <div className="kpi-grid">
-        <KpiCard
-          label="Nifty spot₀"
-          value={nifty ? formatNumber(nifty.spot0, 2) : "—"}
-          note={nifty ? `As of ${formatDeskDate(nifty.lastDate)}` : undefined}
-        />
-        <KpiCard
-          label="Sensex spot₀"
-          value={sensex ? formatNumber(sensex.spot0, 2) : "—"}
-          note={sensex ? `As of ${formatDeskDate(sensex.lastDate)}` : undefined}
-        />
-        <KpiCard label="Nifty history" value={nifty ? formatNumber(nifty.nCloses, 0) : "—"} note="Sessions since 2001" />
-        <KpiCard label="Sensex history" value={sensex ? formatNumber(sensex.nCloses, 0) : "—"} note="Sessions since 2001" />
-        <KpiCard label="Path counts" value="5k / 10k" />
-        <KpiCard label="Default tenor" value="1,940" note="Calendar days" />
-      </div>
-
-      {!nifty || !sensex ? <Loading label="Loading market tips" /> : null}
     </AppShell>
   );
 }

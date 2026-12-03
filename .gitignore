@@ -17,3 +17,5 @@ shots
 
 *.xlsx
 scripts/_verify-paths.xlsx
+scripts/_stress-*.xlsx
+scripts/_browser-download.xlsx

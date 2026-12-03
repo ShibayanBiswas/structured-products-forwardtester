@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <DeskClock />
             </span>
           </div>
-          <p className="italic">GBM Monte Carlo paths. Not investment advice.</p>
+          <p className="italic">Forward path simulation. Not investment advice.</p>
         </div>
       </footer>
     </div>

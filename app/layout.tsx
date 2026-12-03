@@ -9,7 +9,7 @@ const themeInit = `(function(){try{var t=localStorage.getItem("rbi-ft-theme");if
 
 export const metadata: Metadata = {
   title: "Structured Products Forwardtester | Anand Rathi Wealth",
-  description: "GBM Monte Carlo forward paths for Nifty and Sensex structured products.",
+  description: "Forward path simulator for Nifty and Sensex structured products.",
   icons: { icon: "/brand/arwl-logo.svg" },
 };
 

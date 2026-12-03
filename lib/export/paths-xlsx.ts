@@ -1,33 +1,18 @@
 /**
  * Gift AIF–style Simulated Paths workbook:
- *   Parameters | Simulated Paths (Path × trading dates) | Terminals | Percentile Bands
+ *   Parameters | Simulated Paths (chunked) | Terminals | Percentile Bands
  *
- * Uses ExcelJS streaming writer so 5k/10k × ~1.4k sessions stays under heap limits.
- * Runs in the browser (dynamic import) to avoid Vercel’s ~4.5MB response cap.
+ * Browser-safe OOXML via JSZip (ExcelJS.stream is Node-only and undefined in the
+ * client bundle — that was the production "Cannot read … 'xlsx'" failure).
  */
-import { Buffer } from "buffer";
-import { Writable } from "readable-stream";
-import ExcelJS from "exceljs";
+import JSZip from "jszip";
 
 import { gbmSpots, GBM_BASE_SEED } from "@/lib/engine/gbm";
 import { prepareSimulation } from "@/lib/engine/paths";
 import type { PathGenerateRequest } from "@/lib/types";
 
-const THEME = {
-  maroon: "FF7A1E2C",
-  gold: "FFD4B24C",
-  ivory: "FFFAF7EF",
-  white: "FFFFFFFF",
-  ink: "FF1C1917",
-  muted: "FF78716C",
-  parchment: "FFF8F4EA",
-} as const;
-
-const FONT = "Calibri";
-
-function fill(argb: string): ExcelJS.Fill {
-  return { type: "pattern", pattern: "solid", fgColor: { argb } };
-}
+/** Keep sheet XML under V8 string / Blob-part pressure (≈1.4k date columns). */
+const PATHS_PER_SHEET = 1000;
 
 function deskDate(iso: string): string {
   if (!iso || iso.length < 10) return iso;
@@ -37,32 +22,94 @@ function deskDate(iso: string): string {
   return `${d}-${months[mi] ?? m}-${y}`;
 }
 
-function createCollectStream(): {
-  stream: Writable;
-  result: () => Promise<Buffer>;
-} {
-  const chunks: Buffer[] = [];
-  let resolveEnd!: () => void;
-  const ended = new Promise<void>((r) => {
-    resolveEnd = r;
-  });
-  const stream = new Writable({
-    write(chunk: Buffer | string, _enc: string, cb: (err?: Error | null) => void) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      cb();
-    },
-    final(cb: (err?: Error | null) => void) {
-      resolveEnd();
-      cb();
-    },
-  });
-  return {
-    stream,
-    result: async () => {
-      await ended;
-      return Buffer.concat(chunks);
-    },
-  };
+function xmlEsc(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** A1-style column name (0 → A, 25 → Z, 26 → AA, …). */
+function colName(index0: number): string {
+  let n = index0 + 1;
+  let s = "";
+  while (n > 0) {
+    const r = (n - 1) % 26;
+    s = String.fromCharCode(65 + r) + s;
+    n = Math.floor((n - 1) / 26);
+  }
+  return s;
+}
+
+function inlineStrCell(ref: string, text: string): string {
+  return `<c r="${ref}" t="inlineStr"><is><t>${xmlEsc(text)}</t></is></c>`;
+}
+
+function numCell(ref: string, value: number): string {
+  // Finite numbers only — Excel rejects NaN/Infinity in <v>
+  if (!Number.isFinite(value)) return `<c r="${ref}" t="inlineStr"><is><t></t></is></c>`;
+  return `<c r="${ref}"><v>${value}</v></c>`;
+}
+
+function sheetXml(rows: string[]): string {
+  // rows already contain full <row r="…">…</row> markup
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+    `<sheetData>${rows.join("")}</sheetData></worksheet>`
+  );
+}
+
+function contentTypesXml(sheetCount: number): string {
+  const overrides = Array.from({ length: sheetCount }, (_, i) => {
+    return `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`;
+  }).join("");
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
+    `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
+    `<Default Extension="xml" ContentType="application/xml"/>` +
+    `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
+    overrides +
+    `</Types>`
+  );
+}
+
+function rootRelsXml(): string {
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>` +
+    `</Relationships>`
+  );
+}
+
+function workbookXml(sheetNames: string[]): string {
+  const sheets = sheetNames
+    .map(
+      (name, i) =>
+        `<sheet name="${xmlEsc(name.slice(0, 31))}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`,
+    )
+    .join("");
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" ` +
+    `xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
+    `<sheets>${sheets}</sheets></workbook>`
+  );
+}
+
+function workbookRelsXml(sheetCount: number): string {
+  const rels = Array.from({ length: sheetCount }, (_, i) => {
+    return `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`;
+  }).join("");
+  return (
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
+    `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
+    rels +
+    `</Relationships>`
+  );
 }
 
 export function exportFileName(req: PathGenerateRequest): string {
@@ -77,94 +124,7 @@ export async function buildPathsWorkbook(req: PathGenerateRequest): Promise<Arra
   const nSessions = dates.length;
   const indexLabel = index === "sensex" ? "Sensex" : "Nifty";
 
-  const { stream, result } = createCollectStream();
-  const wb = new ExcelJS.stream.xlsx.WorkbookWriter({
-    stream,
-    useStyles: true,
-    useSharedStrings: false,
-  });
-  wb.creator = "Anand Rathi Wealth";
-  wb.created = new Date();
-
-  // ── Parameters ──────────────────────────────────────────────────────────
-  const wsP = wb.addWorksheet("Parameters", {
-    properties: { tabColor: { argb: THEME.maroon } },
-    views: [{ showGridLines: false }],
-  });
-  wsP.getColumn(1).width = 34;
-  wsP.getColumn(2).width = 22;
-
-  const titleRow = wsP.addRow([`Simulated ${indexLabel} Paths · Parameters`, ""]);
-  titleRow.getCell(1).font = { bold: true, size: 14, color: { argb: "FFFFFFFF" }, name: FONT };
-  titleRow.getCell(1).fill = fill(THEME.maroon);
-  titleRow.getCell(2).fill = fill(THEME.maroon);
-  titleRow.commit();
-
-  const sub = wsP.addRow([
-    `${nPaths.toLocaleString("en-IN")} paths · ${nSessions.toLocaleString("en-IN")} trading dates · tenor ${tenorDays} days`,
-    "",
-  ]);
-  sub.getCell(1).font = { size: 10, color: { argb: THEME.ink }, name: FONT };
-  sub.getCell(1).fill = fill(THEME.gold);
-  sub.getCell(2).fill = fill(THEME.gold);
-  sub.commit();
-
-  const hdr = wsP.addRow(["Parameter", "Value"]);
-  hdr.eachCell((cell) => {
-    cell.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" }, name: FONT };
-    cell.fill = fill(THEME.maroon);
-  });
-  hdr.commit();
-
-  const paramRows: Array<[string, string | number, string | undefined]> = [
-    [`Current ${indexLabel} Spot`, params.spot0, "#,##0.000"],
-    ["Daily Average Return (μ)", params.meanReturn, "0.000%"],
-    ["Daily Standard Deviation (σ)", params.stdDev, "0.000%"],
-    ["Drift (μ − ½σ²)", params.drift, "0.000%"],
-    ["Ann. μ (×252)", params.meanReturn * 252, "0.000%"],
-    ["Ann. σ (×√252)", params.stdDev * Math.sqrt(252), "0.000%"],
-    ["Ann. Drift (×252)", params.drift * 252, "0.000%"],
-    ["μ / σ mode", params.mode, undefined],
-    ["Estimation Start", deskDate(params.firstDate), undefined],
-    ["Estimation End", deskDate(params.lastDate), undefined],
-    ["Horizon Start", deskDate(simulationStart), undefined],
-    ["Horizon End", deskDate(simulationEnd), undefined],
-    ["Number Of Paths", nPaths, "#,##0"],
-    ["Number Of Trading Dates", nSessions, "#,##0"],
-    ["Tenor (calendar days)", tenorDays, "#,##0"],
-    ["Underlying", indexLabel, undefined],
-  ];
-
-  paramRows.forEach(([label, value, fmt], i) => {
-    const row = wsP.addRow([label, value]);
-    const band = i % 2 === 0 ? THEME.white : THEME.ivory;
-    row.getCell(1).font = { size: 9, color: { argb: THEME.ink }, name: FONT };
-    row.getCell(2).font = { size: 9, color: { argb: THEME.ink }, name: FONT };
-    row.getCell(1).fill = fill(band);
-    row.getCell(2).fill = fill(band);
-    if (typeof value === "number" && fmt) row.getCell(2).numFmt = fmt;
-    row.commit();
-  });
-  await wsP.commit();
-
-  // ── Simulated Paths ─────────────────────────────────────────────────────
-  const ws = wb.addWorksheet(`Simulated ${indexLabel}`, {
-    properties: { tabColor: { argb: THEME.gold } },
-    views: [{ state: "frozen", xSplit: 3, ySplit: 1, showGridLines: false }],
-  });
-  ws.getColumn(1).width = 10;
-  ws.getColumn(2).width = 14;
-  ws.getColumn(3).width = 14;
-
-  const header = ws.addRow(["Path", "Start Date", "End Date", ...dates.map(deskDate)]);
-  header.eachCell((cell) => {
-    cell.font = { bold: true, size: 8, color: { argb: "FFFFFFFF" }, name: FONT };
-    cell.fill = fill(THEME.maroon);
-    cell.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
-  });
-  header.height = 28;
-  header.commit();
-
+  const dateHeaders = dates.map(deskDate);
   const scratch = new Float64Array(nSessions);
   const startLabel = deskDate(simulationStart);
   const endLabel = deskDate(simulationEnd);
@@ -177,107 +137,191 @@ export async function buildPathsWorkbook(req: PathGenerateRequest): Promise<Arra
   }
   const bandCols: Float64Array[] = bandIdx.map(() => new Float64Array(nPaths));
 
-  const yieldEvery = 200;
-  for (let p = 0; p < nPaths; p++) {
-    const pathId = p + 1;
-    const spots = gbmSpots(
-      params.spot0,
-      nSessions,
-      params.drift,
-      params.stdDev,
-      pathId,
-      GBM_BASE_SEED,
-      scratch,
+  const sheetNames: string[] = [];
+  const sheetXmlParts: string[] = [];
+
+  // ── Parameters ──────────────────────────────────────────────────────────
+  sheetNames.push("Parameters");
+  {
+    const rows: string[] = [];
+    let r = 1;
+    rows.push(
+      `<row r="${r}">${inlineStrCell("A1", `Simulated ${indexLabel} Paths — Parameters`)}${inlineStrCell("B1", "")}</row>`,
     );
-    terminals[p] = spots[nSessions - 1]!;
-    for (let j = 0; j < bandIdx.length; j++) {
-      bandCols[j]![p] = spots[bandIdx[j]!]!;
-    }
+    r++;
+    rows.push(
+      `<row r="${r}">${inlineStrCell(
+        "A2",
+        `${nPaths.toLocaleString("en-IN")} paths, ${nSessions.toLocaleString("en-IN")} trading dates, tenor ${tenorDays} days`,
+      )}${inlineStrCell("B2", "")}</row>`,
+    );
+    r++;
+    rows.push(`<row r="${r}">${inlineStrCell("A3", "Parameter")}${inlineStrCell("B3", "Value")}</row>`);
+    r++;
 
-    const rowVals: Array<string | number> = [pathId, startLabel, endLabel];
-    for (let t = 0; t < nSessions; t++) rowVals.push(Math.round(spots[t]! * 100) / 100);
-    const row = ws.addRow(rowVals);
-    row.getCell(1).numFmt = "0";
-    for (let c = 4; c <= 3 + nSessions; c++) row.getCell(c).numFmt = "#,##0.00";
-    row.commit();
-
-    if (typeof window !== "undefined" && (p + 1) % yieldEvery === 0) {
-      await new Promise<void>((r) => setTimeout(r, 0));
+    const paramRows: Array<[string, string | number]> = [
+      [`Current ${indexLabel} spot`, Math.round(params.spot0 * 1000) / 1000],
+      ["Daily average return", params.meanReturn],
+      ["Daily volatility", params.stdDev],
+      ["Daily drift", params.drift],
+      ["Annual average return", params.meanReturn * 252],
+      ["Annual volatility", params.stdDev * Math.sqrt(252)],
+      ["Annual drift", params.drift * 252],
+      ["Parameter source", params.mode === "manual" ? "Manual entry" : "From history"],
+      ["Estimation start", deskDate(params.firstDate)],
+      ["Estimation end", deskDate(params.lastDate)],
+      ["Horizon start", deskDate(simulationStart)],
+      ["Horizon end", deskDate(simulationEnd)],
+      ["Number of paths", nPaths],
+      ["Number of trading dates", nSessions],
+      ["Tenor calendar days", tenorDays],
+      ["Underlying", indexLabel],
+    ];
+    for (const [label, value] of paramRows) {
+      const a = inlineStrCell(`A${r}`, label);
+      const b =
+        typeof value === "number" ? numCell(`B${r}`, value) : inlineStrCell(`B${r}`, String(value));
+      rows.push(`<row r="${r}">${a}${b}</row>`);
+      r++;
     }
+    sheetXmlParts.push(sheetXml(rows));
   }
-  await ws.commit();
+
+  // ── Simulated Paths (chunked) ───────────────────────────────────────────
+  const yieldEvery = 100;
+  let sheetFrom = 1;
+  while (sheetFrom <= nPaths) {
+    const sheetTo = Math.min(sheetFrom + PATHS_PER_SHEET - 1, nPaths);
+    const label =
+      nPaths <= PATHS_PER_SHEET
+        ? `Simulated ${indexLabel}`
+        : `Sim ${indexLabel} ${sheetFrom}-${sheetTo}`;
+    sheetNames.push(label.slice(0, 31));
+
+    const rows: string[] = [];
+    // Header
+    {
+      const cells: string[] = [
+        inlineStrCell("A1", "Path"),
+        inlineStrCell("B1", "Start Date"),
+        inlineStrCell("C1", "End Date"),
+      ];
+      for (let t = 0; t < nSessions; t++) {
+        cells.push(inlineStrCell(`${colName(t + 3)}1`, dateHeaders[t]!));
+      }
+      rows.push(`<row r="1">${cells.join("")}</row>`);
+    }
+
+    for (let p = sheetFrom - 1; p < sheetTo; p++) {
+      const pathId = p + 1;
+      const spots = gbmSpots(
+        params.spot0,
+        nSessions,
+        params.drift,
+        params.stdDev,
+        pathId,
+        GBM_BASE_SEED,
+        scratch,
+      );
+      terminals[p] = spots[nSessions - 1]!;
+      for (let j = 0; j < bandIdx.length; j++) {
+        bandCols[j]![p] = spots[bandIdx[j]!]!;
+      }
+
+      const excelRow = pathId - sheetFrom + 2;
+      const cells: string[] = [
+        numCell(`A${excelRow}`, pathId),
+        inlineStrCell(`B${excelRow}`, startLabel),
+        inlineStrCell(`C${excelRow}`, endLabel),
+      ];
+      for (let t = 0; t < nSessions; t++) {
+        cells.push(numCell(`${colName(t + 3)}${excelRow}`, Math.round(spots[t]! * 100) / 100));
+      }
+      rows.push(`<row r="${excelRow}">${cells.join("")}</row>`);
+
+      if (typeof window !== "undefined" && pathId % yieldEvery === 0) {
+        await new Promise<void>((r) => setTimeout(r, 0));
+      }
+    }
+
+    sheetXmlParts.push(sheetXml(rows));
+    sheetFrom = sheetTo + 1;
+  }
 
   // ── Terminals ───────────────────────────────────────────────────────────
-  const wsT = wb.addWorksheet("Terminals", {
-    properties: { tabColor: { argb: THEME.maroon } },
-    views: [{ state: "frozen", ySplit: 1, showGridLines: false }],
-  });
-  wsT.getColumn(1).width = 12;
-  wsT.getColumn(2).width = 16;
-  const tHdr = wsT.addRow(["Path", `Terminal ${indexLabel}`]);
-  tHdr.eachCell((cell) => {
-    cell.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" }, name: FONT };
-    cell.fill = fill(THEME.maroon);
-  });
-  tHdr.commit();
-  for (let p = 0; p < nPaths; p++) {
-    const row = wsT.addRow([p + 1, terminals[p]]);
-    row.getCell(2).numFmt = "#,##0.00";
-    row.commit();
-  }
-  await wsT.commit();
-
-  // ── Bands ───────────────────────────────────────────────────────────────
-  const wsB = wb.addWorksheet("Percentile Bands", {
-    properties: { tabColor: { argb: THEME.gold } },
-    views: [{ state: "frozen", ySplit: 1, showGridLines: false }],
-  });
-  wsB.getColumn(1).width = 8;
-  wsB.getColumn(2).width = 14;
-  for (let c = 3; c <= 7; c++) wsB.getColumn(c).width = 14;
-  const bHdr = wsB.addRow(["Day", "Date", "P5", "P25", "P50", "P75", "P95"]);
-  bHdr.eachCell((cell) => {
-    cell.font = { bold: true, size: 9, color: { argb: "FFFFFFFF" }, name: FONT };
-    cell.fill = fill(THEME.maroon);
-  });
-  bHdr.commit();
-
-  for (let j = 0; j < bandIdx.length; j++) {
-    const sorted = Float64Array.from(bandCols[j]!);
-    sorted.sort();
-    const dayIndex = bandIdx[j]!;
-    const row = wsB.addRow([
-      dayIndex + 1,
-      deskDate(dates[dayIndex]!),
-      percentileSorted(sorted, 0.05),
-      percentileSorted(sorted, 0.25),
-      percentileSorted(sorted, 0.5),
-      percentileSorted(sorted, 0.75),
-      percentileSorted(sorted, 0.95),
-    ]);
-    for (let c = 3; c <= 7; c++) row.getCell(c).numFmt = "#,##0.00";
-    row.commit();
+  sheetNames.push("Terminals");
+  {
+    const rows: string[] = [];
+    rows.push(
+      `<row r="1">${inlineStrCell("A1", "Path")}${inlineStrCell("B1", `Terminal ${indexLabel}`)}</row>`,
+    );
+    for (let p = 0; p < nPaths; p++) {
+      const r = p + 2;
+      rows.push(
+        `<row r="${r}">${numCell(`A${r}`, p + 1)}${numCell(`B${r}`, Math.round(terminals[p]! * 100) / 100)}</row>`,
+      );
+    }
+    sheetXmlParts.push(sheetXml(rows));
   }
 
-  const foot = wsB.addRow([
-    "Anand Rathi Wealth · Structured Products Forwardtester · GBM Monte Carlo. Not investment advice.",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-  ]);
-  foot.eachCell((cell) => {
-    cell.font = { size: 8, italic: true, color: { argb: THEME.muted }, name: FONT };
-    cell.fill = fill(THEME.parchment);
-  });
-  foot.commit();
-  await wsB.commit();
+  // ── Percentile Bands ────────────────────────────────────────────────────
+  sheetNames.push("Percentile Bands");
+  {
+    const rows: string[] = [];
+    rows.push(
+      `<row r="1">${[
+        inlineStrCell("A1", "Day"),
+        inlineStrCell("B1", "Date"),
+        inlineStrCell("C1", "5th percentile"),
+        inlineStrCell("D1", "25th percentile"),
+        inlineStrCell("E1", "Median"),
+        inlineStrCell("F1", "75th percentile"),
+        inlineStrCell("G1", "95th percentile"),
+      ].join("")}</row>`,
+    );
+    for (let j = 0; j < bandIdx.length; j++) {
+      const sorted = Float64Array.from(bandCols[j]!);
+      sorted.sort();
+      const dayIndex = bandIdx[j]!;
+      const r = j + 2;
+      rows.push(
+        `<row r="${r}">${[
+          numCell(`A${r}`, dayIndex + 1),
+          inlineStrCell(`B${r}`, deskDate(dates[dayIndex]!)),
+          numCell(`C${r}`, Math.round(percentileSorted(sorted, 0.05) * 100) / 100),
+          numCell(`D${r}`, Math.round(percentileSorted(sorted, 0.25) * 100) / 100),
+          numCell(`E${r}`, Math.round(percentileSorted(sorted, 0.5) * 100) / 100),
+          numCell(`F${r}`, Math.round(percentileSorted(sorted, 0.75) * 100) / 100),
+          numCell(`G${r}`, Math.round(percentileSorted(sorted, 0.95) * 100) / 100),
+        ].join("")}</row>`,
+      );
+    }
+    const foot = bandIdx.length + 2;
+    rows.push(
+      `<row r="${foot}">${inlineStrCell(
+        `A${foot}`,
+        "Anand Rathi Wealth Structured Products Forwardtester. Not investment advice.",
+      )}</row>`,
+    );
+    sheetXmlParts.push(sheetXml(rows));
+  }
 
-  await wb.commit();
-  const buf = await result();
-  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
+  const zip = new JSZip();
+  zip.file("[Content_Types].xml", contentTypesXml(sheetNames.length));
+  zip.folder("_rels")!.file(".rels", rootRelsXml());
+  const xl = zip.folder("xl")!;
+  xl.file("workbook.xml", workbookXml(sheetNames));
+  xl.folder("_rels")!.file("workbook.xml.rels", workbookRelsXml(sheetNames.length));
+  const sheetsFolder = xl.folder("worksheets")!;
+  for (let i = 0; i < sheetXmlParts.length; i++) {
+    sheetsFolder.file(`sheet${i + 1}.xml`, sheetXmlParts[i]!);
+  }
+
+  return zip.generateAsync({
+    type: "arraybuffer",
+    compression: "DEFLATE",
+    compressionOptions: { level: 1 },
+  });
 }
 
 export async function downloadPathsWorkbook(req: PathGenerateRequest): Promise<void> {
