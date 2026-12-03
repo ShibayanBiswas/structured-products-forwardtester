@@ -63,11 +63,11 @@ function colName(index0: number): string {
   return s;
 }
 
-function strCell(ref: string, text: string, style = S.default): string {
+function strCell(ref: string, text: string, style: number = S.default): string {
   return `<c r="${ref}" s="${style}" t="inlineStr"><is><t>${xmlEsc(text)}</t></is></c>`;
 }
 
-function numCell(ref: string, value: number, style = S.default): string {
+function numCell(ref: string, value: number, style: number = S.default): string {
   if (!Number.isFinite(value)) return strCell(ref, "", style);
   return `<c r="${ref}" s="${style}"><v>${value}</v></c>`;
 }
@@ -282,8 +282,8 @@ export async function buildPathsWorkbook(req: PathGenerateRequest): Promise<Arra
     paramRows.forEach(([label, value, kind], i) => {
       const r = i + 4;
       const alt = i % 2 === 1;
-      const labelStyle = alt ? S.labelAlt : S.label;
-      let valueStyle = alt ? S.textAlt : S.text;
+      const labelStyle: number = alt ? S.labelAlt : S.label;
+      let valueStyle: number = alt ? S.textAlt : S.text;
       if (kind === "pct") valueStyle = alt ? S.pctAlt : S.pct;
       else if (kind === "spot") valueStyle = alt ? S.spotAlt : S.spot;
       else if (kind === "int") valueStyle = alt ? S.intAlt : S.int;
