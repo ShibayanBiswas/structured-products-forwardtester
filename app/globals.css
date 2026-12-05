@@ -1651,6 +1651,21 @@ select {
     color: var(--ar-gold-dark);
   }
 
+  .card-rail {
+    display: flex;
+    gap: 0.85rem;
+    overflow-x: auto;
+    padding-bottom: 0.6rem;
+    scroll-snap-type: x proximity;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(212, 178, 76, 0.65) transparent;
+  }
+
+  .card-rail > .formula-card {
+    flex: 0 0 15rem;
+    scroll-snap-align: start;
+  }
+
   .formula-grid {
     display: grid;
     gap: 0.85rem;

@@ -1,5 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 
+import { unzipSync } from "fflate";
+
 import { apiError, handle, json } from "@/lib/api";
 import { acquireUploadLock, getMaster, releaseUploadLock, writeMaster } from "@/lib/data/products";
 import { mongoConfigured } from "@/lib/db/mongo";
@@ -13,6 +15,19 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_BYTES = 4 * 1024 * 1024;
+/** A product master expands to a few MB; anything far larger is not one. */
+const MAX_UNZIPPED_BYTES = 64 * 1024 * 1024;
+
+function unzippedBytes(buf: Uint8Array): number {
+  let total = 0;
+  unzipSync(buf, {
+    filter: (f) => {
+      total += f.originalSize;
+      return false;
+    },
+  });
+  return total;
+}
 
 function keyOk(given: string): boolean {
   const expected = process.env.DESK_WRITE_KEY?.trim();
@@ -44,6 +59,8 @@ function same(a: Product, b: Product): boolean {
  */
 export async function POST(req: Request) {
   return handle(async () => {
+    const declared = Number(req.headers.get("content-length") ?? 0);
+    if (declared > MAX_BYTES + 64 * 1024) return apiError("The workbook is larger than 4 MB", 413);
     const form = await req.formData().catch(() => null);
     if (!form) return apiError("Send the workbook as a multipart form", 400);
     const file = form.get("file");
@@ -52,9 +69,18 @@ export async function POST(req: Request) {
     if (file.size > MAX_BYTES) return apiError(`${file.name} is larger than 4 MB`, 413);
     const commit = form.get("commit") === "1";
 
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let expanded = 0;
+    try {
+      expanded = unzippedBytes(bytes);
+    } catch {
+      return apiError("Workbook rejected: the file is not a readable .xlsx workbook", 422);
+    }
+    if (expanded > MAX_UNZIPPED_BYTES) return apiError("Workbook rejected: it expands to more than 64 MB", 422);
+
     let parsed;
     try {
-      parsed = await parseProductWorkbook(new Uint8Array(await file.arrayBuffer()));
+      parsed = await parseProductWorkbook(bytes);
     } catch (e) {
       return apiError(`Workbook rejected: ${e instanceof Error ? e.message : String(e)}`, 422);
     }

@@ -67,9 +67,11 @@ async function load(): Promise<Master> {
 }
 
 /** Current product master. Re-checks the MongoDB version at most every 30 seconds. */
-export function getMaster(opts?: { fresh?: boolean }): Promise<Master> {
+export async function getMaster(opts?: { fresh?: boolean }): Promise<Master> {
+  // A fresh read must not reuse a load that started before a write.
+  if (opts?.fresh && cache.task) await cache.task.catch(() => undefined);
   const stale = opts?.fresh || !cache.current || Date.now() - cache.checkedAt > CHECK_MS;
-  if (!stale) return Promise.resolve(cache.current!);
+  if (!stale) return cache.current!;
   if (!cache.task) {
     cache.task = load()
       .then((m) => {

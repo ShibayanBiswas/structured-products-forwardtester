@@ -380,36 +380,85 @@ function kinks(evaluate: (z: number) => number, lo: number, hi: number): number[
   return out;
 }
 
+/** Gaussian kernel density on a grid, Silverman bandwidth, scaled to paths per bin. */
+function kde(values: ArrayLike<number>, lo: number, hi: number, binWidth: number, points = 220): Array<[number, number]> {
+  const n = values.length;
+  if (n < 2) return [];
+  let mean = 0;
+  for (let i = 0; i < n; i++) mean += values[i]!;
+  mean /= n;
+  let ss = 0;
+  for (let i = 0; i < n; i++) ss += (values[i]! - mean) ** 2;
+  const sd = Math.sqrt(ss / (n - 1));
+  if (!(sd > 1e-9)) return [];
+  const h = 1.06 * sd * Math.pow(n, -0.2);
+  const step = n > 4000 ? Math.ceil(n / 4000) : 1;
+  const used = Math.ceil(n / step);
+  const norm = 1 / (used * h * Math.sqrt(2 * Math.PI));
+  const out: Array<[number, number]> = [];
+  for (let g = 0; g <= points; g++) {
+    const x = lo + ((hi - lo) * g) / points;
+    let s = 0;
+    for (let i = 0; i < n; i += step) {
+      const u = (x - values[i]!) / h;
+      if (u > -6 && u < 6) s += Math.exp(-0.5 * u * u);
+    }
+    out.push([x, s * norm * n * binWidth]);
+  }
+  return out;
+}
+
+type PayoffKey = "curve" | "kinks" | "hist" | "kde" | "marker";
+
 /**
  * Coupon against Underlying Return from the product's formula, Primary SP style: shaded payoff,
- * kink dots at every strike, a live index move calculator and the chosen path marked.
+ * kink dots, an index move calculator; below it on the same return axis, the histogram of every
+ * path's Underlying Return with its kernel density. One crosshair runs through both panels;
+ * hovering shows the coupon and the bin; clicking a bin selects a path from it.
  */
 export function PayoffChart({
   evaluate,
   initialLevel,
   marker,
+  returns,
+  onPickPath,
   dark,
-  height = 360,
 }: {
   evaluate: (z: number) => number;
   initialLevel: number;
   marker?: { ret: number; coupon: number; label: string } | null;
+  returns?: ArrayLike<number> | null;
+  onPickPath?: (path: number) => void;
   dark: boolean;
-  height?: number;
 }) {
   const { ref, w } = useWidth(260);
   const pal = dark ? PALETTE.dark : PALETTE.light;
+  const surface = dark ? "#1c1916" : "#fffdf8";
   const [moveText, setMoveText] = useState("0");
   const [hover, setHover] = useState<{ x: number; y: number; z: number } | null>(null);
+  const [hidden, setHidden] = useState<Partial<Record<PayoffKey, boolean>>>({});
   const move = Number.isFinite(Number(moveText)) && moveText.trim() !== "" && moveText !== "-" ? Number(moveText) / 100 : 0;
-  const PAD = { top: 18, right: 22, bottom: 44, left: 66 };
+  const hasHist = Boolean(returns && returns.length > 1);
+  const TOP_H = 300;
+  const GAP = hasHist ? 34 : 0;
+  const HIST_H = hasHist ? 150 : 0;
+  const PAD = { top: 18, right: 22, bottom: 46, left: 70 };
+  const height = PAD.top + TOP_H + GAP + HIST_H + PAD.bottom;
+
   const g = useMemo(() => {
-    const lo = -0.6;
-    let hi = 0.8;
     const ks = kinks(evaluate, -0.99, 2);
+    let lo = -0.6;
+    let hi = 0.8;
     const lastKink = ks.filter((k) => k > 0).at(-1);
-    if (lastKink != null && lastKink + 0.15 > hi) hi = Math.min(2, lastKink + 0.15);
-    const N = 600;
+    if (lastKink != null) hi = Math.max(hi, Math.min(2, lastKink + 0.15));
+    let sorted: Float64Array | null = null;
+    if (returns && returns.length > 1) {
+      sorted = Float64Array.from(returns as ArrayLike<number>).sort();
+      lo = Math.min(lo, sorted[Math.floor(sorted.length * 0.002)]! - 0.05);
+      hi = Math.max(hi, sorted[Math.ceil(sorted.length * 0.998) - 1]! + 0.05);
+    }
+    lo = Math.max(-1, lo);
+    const N = 700;
     const curve: Array<[number, number]> = [];
     for (let i = 0; i <= N; i++) {
       const z = lo + ((hi - lo) * i) / N;
@@ -421,18 +470,58 @@ export function PayoffChart({
     const pad = (ch - cl) * 0.1 || 0.1;
     cl -= pad;
     ch += pad;
-    return { lo, hi, curve, cl, ch, kinks: ks.filter((k) => k >= lo && k <= hi) };
-  }, [evaluate]);
+    const bins = 60;
+    const bw = (hi - lo) / bins;
+    const counts = new Array<number>(bins).fill(0);
+    const members: number[][] = Array.from({ length: bins }, () => []);
+    if (returns) {
+      for (let i = 0; i < returns.length; i++) {
+        const b = Math.floor((returns[i]! - lo) / bw);
+        if (b >= 0 && b < bins) {
+          counts[b]! += 1;
+          if (members[b]!.length < 2000) members[b]!.push(i + 1);
+        }
+      }
+    }
+    const dens = returns ? kde(returns, lo, hi, bw) : [];
+    const maxC = Math.max(1, ...counts, ...dens.map((d) => d[1]));
+    return { lo, hi, curve, cl, ch, kinks: ks.filter((k) => k >= lo && k <= hi), bins, bw, counts, members, dens, maxC, n: returns?.length ?? 0 };
+  }, [evaluate, returns]);
+
   const iw = w - PAD.left - PAD.right;
-  const ih = height - PAD.top - PAD.bottom;
   const sx = (z: number) => PAD.left + ((z - g.lo) / (g.hi - g.lo)) * iw;
-  const sy = (c: number) => PAD.top + (1 - (c - g.cl) / (g.ch - g.cl)) * ih;
+  const sy = (c: number) => PAD.top + (1 - (c - g.cl) / (g.ch - g.cl)) * TOP_H;
+  const hTop = PAD.top + TOP_H + GAP;
+  const hy = (c: number) => hTop + HIST_H * (1 - c / g.maxC);
   const line = linePath(g.curve.map(([z, c]) => [sx(z), sy(c)]));
   const area = `${line}L${sx(g.hi).toFixed(1)},${sy(0).toFixed(1)}L${sx(g.lo).toFixed(1)},${sy(0).toFixed(1)}Z`;
   const yt = niceTicks(g.cl, g.ch, 6);
+  const ht = niceTicks(0, g.maxC, 3).filter((t) => Number.isInteger(t));
   const xt = niceTicks(g.lo, g.hi, Math.max(4, Math.floor(w / 100)));
   const gid = dark ? "payoff-fill-dark" : "payoff-fill-light";
   const moveIn = move >= g.lo && move <= g.hi;
+  const bin = hover ? Math.floor((hover.z - g.lo) / g.bw) : -1;
+  const binOk = hasHist && bin >= 0 && bin < g.bins;
+  const densAt = (z: number) => {
+    if (!g.dens.length) return 0;
+    const t = ((z - g.lo) / (g.hi - g.lo)) * (g.dens.length - 1);
+    const i = Math.max(0, Math.min(g.dens.length - 2, Math.floor(t)));
+    const f = t - i;
+    return g.dens[i]![1] * (1 - f) + g.dens[i + 1]![1] * f;
+  };
+  const toggle = (k: string) => setHidden((h) => ({ ...h, [k]: !h[k as PayoffKey] }));
+  const histFill = dark ? "rgba(79,159,224,0.5)" : "rgba(31,111,168,0.38)";
+
+  const pick = () => {
+    if (!onPickPath || !binOk) return;
+    const m = g.members[bin]!;
+    if (!m.length || !returns) return;
+    const center = g.lo + (bin + 0.5) * g.bw;
+    let best = m[0]!;
+    for (const p of m) if (Math.abs(returns[p - 1]! - center) < Math.abs(returns[best - 1]! - center)) best = p;
+    onPickPath(best);
+  };
+
   return (
     <div className="chart-box" ref={ref}>
       <div className="payoff-calc">
@@ -455,15 +544,24 @@ export function PayoffChart({
       <Legend
         items={[
           { key: "curve", label: "Coupon", color: pal.a },
-          { key: "kink", label: "Payoff Kinks", color: pal.c, fill: true },
-          ...(marker ? [{ key: "m", label: marker.label, color: pal.b, fill: true }] : []),
+          { key: "kinks", label: "Payoff Kinks", color: pal.c, fill: true },
+          ...(hasHist
+            ? [
+                { key: "hist", label: "Paths By Underlying Return", color: histFill, fill: true },
+                { key: "kde", label: "Kernel Density", color: pal.b },
+              ]
+            : []),
+          ...(marker ? [{ key: "marker", label: marker.label, color: pal.b, fill: true }] : []),
         ]}
+        hidden={hidden}
+        toggle={toggle}
       />
       <svg
         width={w}
         height={height}
         role="img"
-        aria-label="Payoff curve"
+        aria-label="Payoff curve and distribution of path returns"
+        style={{ cursor: hasHist && onPickPath && binOk && hover && hover.y > hTop ? "pointer" : "crosshair" }}
         onMouseMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect();
           const x = e.clientX - r.left;
@@ -471,6 +569,7 @@ export function PayoffChart({
           setHover({ x, y: e.clientY - r.top, z: g.lo + ((x - PAD.left) / iw) * (g.hi - g.lo) });
         }}
         onMouseLeave={() => setHover(null)}
+        onClick={pick}
       >
         <defs>
           <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
@@ -479,36 +578,72 @@ export function PayoffChart({
           </linearGradient>
         </defs>
         {yt.map((t) => (
-          <g key={t}>
+          <g key={`y${t}`}>
             <line x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={Math.abs(t) < 1e-12 ? pal.axis : pal.grid} strokeOpacity={Math.abs(t) < 1e-12 ? 0.7 : 1} strokeDasharray={Math.abs(t) < 1e-12 ? "4 4" : undefined} />
             <text x={PAD.left - 8} y={sy(t) + 4} textAnchor="end" fontSize={11} fill={pal.axis}>
               {formatPercent(t, 0)}
             </text>
           </g>
         ))}
+        <text x={14} y={PAD.top + TOP_H / 2} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.a} transform={`rotate(-90 14 ${PAD.top + TOP_H / 2})`}>
+          Coupon
+        </text>
+        <line x1={sx(0)} x2={sx(0)} y1={PAD.top} y2={hTop + HIST_H} stroke={pal.axis} strokeOpacity={0.3} strokeDasharray="2 3" />
+        {!hidden.curve ? <path d={area} fill={`url(#${gid})`} /> : null}
+        {!hidden.curve ? <path d={line} fill="none" stroke={pal.a} strokeWidth={2.2} strokeLinejoin="round" /> : null}
+        {!hidden.kinks
+          ? g.kinks.map((k) => <circle key={k} cx={sx(k)} cy={sy(evaluate(k))} r={4} fill={pal.c} stroke={surface} strokeWidth={2} />)
+          : null}
+        {moveIn ? <line x1={sx(move)} x2={sx(move)} y1={PAD.top} y2={PAD.top + TOP_H} stroke={pal.axis} strokeOpacity={0.55} strokeDasharray="4 4" /> : null}
+        {moveIn ? <circle cx={sx(move)} cy={sy(evaluate(move))} r={4.5} fill={pal.a} stroke={surface} strokeWidth={2} /> : null}
+        {marker && !hidden.marker && Number.isFinite(marker.ret) && marker.ret >= g.lo && marker.ret <= g.hi ? (
+          <circle cx={sx(marker.ret)} cy={sy(marker.coupon)} r={6} fill={pal.b} stroke={surface} strokeWidth={2} />
+        ) : null}
+
+        {hasHist ? (
+          <g>
+            {ht.map((t) => (
+              <g key={`h${t}`}>
+                <line x1={PAD.left} x2={w - PAD.right} y1={hy(t)} y2={hy(t)} stroke={pal.grid} />
+                <text x={PAD.left - 8} y={hy(t) + 4} textAnchor="end" fontSize={11} fill={pal.axis}>
+                  {formatNumber(t, 0)}
+                </text>
+              </g>
+            ))}
+            <text x={14} y={hTop + HIST_H / 2} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.c} transform={`rotate(-90 14 ${hTop + HIST_H / 2})`}>
+              Paths
+            </text>
+            {!hidden.hist
+              ? g.counts.map((c, i) => {
+                  if (!c) return null;
+                  const x = sx(g.lo + i * g.bw) + 1;
+                  const bw = Math.max(1, (iw / g.bins) - 2);
+                  return <rect key={i} x={x} y={hy(c)} width={bw} height={hTop + HIST_H - hy(c)} rx={1.5} fill={histFill} opacity={binOk && bin !== i ? 0.55 : 1} />;
+                })
+              : null}
+            {!hidden.kde && g.dens.length ? <path d={linePath(g.dens.map(([z, d]) => [sx(z), hy(d)]))} fill="none" stroke={pal.b} strokeWidth={2} /> : null}
+            {marker && !hidden.marker && Number.isFinite(marker.ret) && marker.ret >= g.lo && marker.ret <= g.hi ? (
+              <line x1={sx(marker.ret)} x2={sx(marker.ret)} y1={hTop} y2={hTop + HIST_H} stroke={pal.b} strokeWidth={1.5} strokeDasharray="4 3" />
+            ) : null}
+            <line x1={PAD.left} x2={w - PAD.right} y1={hTop + HIST_H} y2={hTop + HIST_H} stroke={pal.axis} strokeOpacity={0.5} />
+          </g>
+        ) : null}
+
         {xt.map((t) => (
-          <text key={t} x={sx(t)} y={height - 24} textAnchor="middle" fontSize={11} fill={pal.axis}>
+          <text key={`x${t}`} x={sx(t)} y={height - 24} textAnchor="middle" fontSize={11} fill={pal.axis}>
             {formatPercent(t, 0)}
           </text>
         ))}
         <text x={PAD.left + iw / 2} y={height - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.axis}>
           Underlying Return
         </text>
-        <text x={14} y={PAD.top + ih / 2} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.a} transform={`rotate(-90 14 ${PAD.top + ih / 2})`}>
-          Coupon
-        </text>
-        <line x1={sx(0)} x2={sx(0)} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.3} strokeDasharray="2 3" />
-        <path d={area} fill={`url(#${gid})`} />
-        <path d={line} fill="none" stroke={pal.a} strokeWidth={2.2} strokeLinejoin="round" />
-        {g.kinks.map((k) => (
-          <circle key={k} cx={sx(k)} cy={sy(evaluate(k))} r={4} fill={pal.c} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} />
-        ))}
-        {moveIn ? <line x1={sx(move)} x2={sx(move)} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.55} strokeDasharray="4 4" /> : null}
-        {moveIn ? <circle cx={sx(move)} cy={sy(evaluate(move))} r={4.5} fill={pal.a} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} /> : null}
-        {marker && Number.isFinite(marker.ret) && marker.ret >= g.lo && marker.ret <= g.hi ? (
-          <circle cx={sx(marker.ret)} cy={sy(marker.coupon)} r={6} fill={pal.b} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} />
+        {hover ? (
+          <g pointerEvents="none">
+            <line x1={hover.x} x2={hover.x} y1={PAD.top} y2={hTop + HIST_H} stroke={pal.axis} strokeOpacity={0.55} />
+            <circle cx={hover.x} cy={sy(evaluate(hover.z))} r={4} fill={pal.a} stroke={surface} strokeWidth={2} />
+            {hasHist && !hidden.kde && g.dens.length ? <circle cx={hover.x} cy={hy(densAt(hover.z))} r={3.5} fill={pal.b} stroke={surface} strokeWidth={2} /> : null}
+          </g>
         ) : null}
-        {hover ? <line x1={hover.x} x2={hover.x} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.5} /> : null}
       </svg>
       {hover ? (
         <Tip x={hover.x} y={hover.y} w={w}>
@@ -521,6 +656,22 @@ export function PayoffChart({
           <p>
             Coupon <b>{formatPercent(evaluate(hover.z))}</b>
           </p>
+          {binOk ? (
+            <>
+              <p className="mt-1">
+                Paths <b>{formatNumber(g.counts[bin], 0)}</b> of {formatNumber(g.n, 0)} ({formatPercent(g.counts[bin]! / Math.max(1, g.n))})
+              </p>
+              <p>
+                Bin <b>{formatPercent(g.lo + bin * g.bw, 1)}</b> to <b>{formatPercent(g.lo + (bin + 1) * g.bw, 1)}</b>
+              </p>
+              {g.dens.length ? (
+                <p>
+                  Kernel Density <b>{formatNumber(densAt(hover.z), 1)}</b> paths per bin
+                </p>
+              ) : null}
+              {onPickPath && g.counts[bin] ? <p className="mt-1 text-muted">Click to select a path from this bin</p> : null}
+            </>
+          ) : null}
         </Tip>
       ) : null}
     </div>

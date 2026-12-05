@@ -66,6 +66,8 @@ export async function runForwardTest(config: PathConfig, inputs: ForwardInputs):
   if (beyond.length) {
     throw new BadRequest(`Final Expiry ${beyond[0]} is after the simulation end ${eg.set.endDate}; reload the page to pick up the latest product master`);
   }
+  const noClose = product.finalExpiries.filter((_, j) => eg.columns[idx[j]!]!.historical && eg.columns[idx[j]!]!.close == null);
+  if (noClose.length) throw new BadRequest(`No index close on or before the Final Expiry ${noClose[0]}`);
   const k = idx.length;
   const n = eg.set.nPaths;
   const grid = new Float64Array(n * k);

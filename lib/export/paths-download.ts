@@ -11,7 +11,7 @@ import type { PathConfig } from "@/lib/types";
 
 export type DownloadProgress = { done: number; total: number; label: string };
 
-async function parityCheck(config: PathConfig, summary: PathSummary, set: ReturnType<typeof attachDates>): Promise<void> {
+async function parityCheck(config: PathConfig, set: ReturnType<typeof attachDates>): Promise<void> {
   const probe = [1, 2, set.nPaths];
   const slices = await Promise.all(probe.map((p) => fetchSlice(config, { mode: "daily", pathFrom: p, pathTo: p, dateFrom: set.dates[0], dateTo: set.dates[Math.min(set.dates.length - 1, 59)] })));
   for (let i = 0; i < probe.length; i++) {
@@ -29,7 +29,6 @@ async function parityCheck(config: PathConfig, summary: PathSummary, set: Return
       }
     }
   }
-  if (summary.meta.id !== set.id) throw new Error("Path set changed while preparing, try again");
 }
 
 export async function downloadPathGrid(kind: GridKind, config: PathConfig, summary: PathSummary, onProgress: (p: DownloadProgress) => void): Promise<{ fileName: string; bytes: number }> {
@@ -37,7 +36,7 @@ export async function downloadPathGrid(kind: GridKind, config: PathConfig, summa
   const hist = await fetchHistory(config.underlying);
   const bars = hist.dates.map((date, i) => ({ date, close: hist.closes[i]! }));
   const set = attachDates(summary.meta, bars);
-  await parityCheck(config, summary, set);
+  await parityCheck(config, set);
 
   const worker = new Worker(new URL("./paths.worker.ts", import.meta.url));
   const blob = await new Promise<Blob>((resolve, reject) => {

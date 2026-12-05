@@ -120,10 +120,11 @@ function evenSteps(n: number, k: number): number[] {
 
 export async function pathSummary(config: PathConfig): Promise<PathSummary> {
   const { set, bars } = await resolve(config);
-  const hit = caches.summary.get(set.id);
+  const master = await getMaster();
+  const key = `${set.id}|${master.version}`;
+  const hit = caches.summary.get(key);
   if (hit) return hit;
   const t0 = Date.now();
-  const master = await getMaster();
   const cols = expiryColumns(globalExpiryDates(master.products, set.underlying), bars, set);
   const bandSteps = evenSteps(set.nSteps, BAND_POINTS);
   const futureSteps = cols.filter((c) => !c.historical && !c.beyond).map((c) => c.step);
@@ -186,7 +187,7 @@ export async function pathSummary(config: PathConfig): Promise<PathSummary> {
     history: bars.filter((b) => b.date > `${Number(set.asof.slice(0, 4)) - 2}${set.asof.slice(4)}` && b.date <= set.asof),
     elapsedMs: Date.now() - t0,
   };
-  caches.summary.set(set.id, summary);
+  caches.summary.set(key, summary);
   return summary;
 }
 

@@ -317,6 +317,8 @@ export function ForwardtesterPage() {
                 evaluate={evaluate}
                 initialLevel={product.initialLevel}
                 marker={result && result.product.productCode === product.productCode ? { ret: result.metrics.ret[path - 1]!, coupon: result.metrics.coupon[path - 1]!, label: `Path ${path.toLocaleString("en-IN")}` } : null}
+                returns={result && result.product.productCode === product.productCode ? result.metrics.ret : null}
+                onPickPath={result && result.product.productCode === product.productCode ? setPath : undefined}
                 dark={theme === "dark"}
               />
             ) : null}
@@ -551,13 +553,10 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
   );
 }
 
-function Card({ col, label, value }: { col: string; label: string; value: string }) {
+function Card({ label, value }: { label: string; value: string }) {
   return (
     <div className="formula-card">
-      <p className="formula-card-label">
-        <span className="formula-card-col">{col}</span>
-        {label}
-      </p>
+      <p className="formula-card-label">{label}</p>
       <p className="formula-card-value">{value}</p>
     </div>
   );
@@ -572,22 +571,22 @@ function PathCardsTab({ result, path }: { result: ForwardTestPayload; path: numb
     <DeskCard kicker={`Path ${path.toLocaleString("en-IN")}`} title="Path Cards" icon={LayoutGrid} actions={<DownloadButton fileName={`SP-Forwardtester-${p.productCode}-Path-${path}`} sheets={() => [sheetsFor(result, path)[1]!]} />}>
       <div className="space-y-4">
         <MethodDropdown formulas={METHOD.cards.formulas} symbols={METHOD.cards.symbols} />
-        <div className="formula-grid">
-          <Card col="A" label="Product Code" value={p.productCode} />
-          <Card col="B" label="Final Expiries" value={`${obs.length} Dates`} />
-          <Card col="C" label="Initial Level" value={formatNumber(p.initialLevel)} />
-          <Card col="D" label="Final Fixing Level" value={formatNumber(r.fixing)} />
-          <Card col="E" label="Issue Price" value={formatRupee(p.issuePrice)} />
-          <Card col="F" label="Underlying Return" value={formatPercent(r.ret, 4)} />
-          <Card col="G" label="Coupon" value={formatPercent(r.coupon, 4)} />
-          <Card col="H" label="Final Value" value={formatRupee(r.finalValue)} />
-          <Card col="I" label="Maturity Date" value={formatDeskDate(p.maturityDate)} />
-          <Card col="J" label="Debt Component" value={formatRupee(p.debtComponent)} />
-          <Card col="K" label="Derivative Component" value={formatRupee(r.derivative)} />
-          <Card col="L" label="Residual Time" value={`${v.residualDays.toLocaleString("en-IN")} Days`} />
-          <Card col="M" label="Debt Disc Value" value={formatRupee(v.debtDisc)} />
-          <Card col="N" label="Deriv Disc Value" value={formatRupee(r.derivDisc)} />
-          <Card col="O" label="Curr Prd Value/deb" value={formatRupee(r.value)} />
+        <div className="card-rail">
+          <Card label="Product Code" value={p.productCode} />
+          <Card label="Final Expiries" value={`${obs.length} Dates`} />
+          <Card label="Initial Level" value={formatNumber(p.initialLevel)} />
+          <Card label="Final Fixing Level" value={formatNumber(r.fixing)} />
+          <Card label="Issue Price" value={formatRupee(p.issuePrice)} />
+          <Card label="Underlying Return" value={formatPercent(r.ret, 4)} />
+          <Card label="Coupon" value={formatPercent(r.coupon, 4)} />
+          <Card label="Final Value" value={formatRupee(r.finalValue)} />
+          <Card label="Maturity Date" value={formatDeskDate(p.maturityDate)} />
+          <Card label="Debt Component" value={formatRupee(p.debtComponent)} />
+          <Card label="Derivative Component" value={formatRupee(r.derivative)} />
+          <Card label="Residual Time" value={`${v.residualDays.toLocaleString("en-IN")} Days`} />
+          <Card label="Debt Disc Value" value={formatRupee(v.debtDisc)} />
+          <Card label="Deriv Disc Value" value={formatRupee(r.derivDisc)} />
+          <Card label="Curr Prd Value/deb" value={formatRupee(r.value)} />
         </div>
       </div>
     </DeskCard>

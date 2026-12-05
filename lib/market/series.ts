@@ -28,6 +28,7 @@ const state: State =
   });
 
 const TTL_MS = 15 * 60 * 1000;
+const FORCE_MIN_MS = 60 * 1000;
 
 function merge(base: IndexBar[], fresh: IndexBar[]): IndexBar[] {
   if (!fresh.length) return base;
@@ -56,7 +57,8 @@ async function syncAll(): Promise<void> {
 
 /** Bring the series up to date; cheap when synced in the last 15 minutes. */
 export async function ensureFresh(force = false): Promise<void> {
-  if (!force && Date.now() - state.syncedAt < TTL_MS) return;
+  const age = Date.now() - state.syncedAt;
+  if (age < (force ? FORCE_MIN_MS : TTL_MS)) return;
   if (!state.task) state.task = syncAll().finally(() => (state.task = null));
   await state.task;
 }
