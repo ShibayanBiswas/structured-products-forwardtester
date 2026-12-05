@@ -1619,18 +1619,8 @@ select {
     font-family: var(--font-sans);
   }
 
-  .path-picker-field {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.45rem;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--ar-gold-dark);
-  }
-
-  .path-picker-input {
-    width: 6.5rem;
-    text-align: center;
+  .path-picker-select {
+    width: 9.5rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
   }

@@ -248,9 +248,9 @@ async function main() {
   };
   const v1 = await call("POST", "/api/upload", form(tpl.buf!, "sample.xlsx", { commit: "0" }), "upload");
   check(v1.status === 200 && v1.json.products === 3 && v1.json.errors === 0 && v1.json.committed === false, "upload validates the sample without writing");
-  const book2 = path.join("reference", "Product Master.xlsx");
-  if (fs.existsSync(book2)) {
-    const v2 = await call("POST", "/api/upload", form(fs.readFileSync(book2), "master.xlsx", { commit: "0" }), "upload");
+  const masterFile = path.join("reference", "Product Master.xlsx");
+  if (fs.existsSync(masterFile)) {
+    const v2 = await call("POST", "/api/upload", form(fs.readFileSync(masterFile), "master.xlsx", { commit: "0" }), "upload");
     check(v2.status === 200 && v2.json.products === 2087 && v2.json.errors === 0 && v2.json.layout === "master", `upload validates master (${v2.json.products} products, ${v2.json.warnings} warnings, ${v2.json.dryRunMs} ms dry run)`);
   }
   const wrong = await call("POST", "/api/upload", form(tpl.buf!, "sample.xlsx", { commit: "1", key: "definitely-wrong" }), "upload");

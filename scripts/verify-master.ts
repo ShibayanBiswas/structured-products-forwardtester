@@ -3,7 +3,7 @@
  * D) into the engine and compare columns F, G, H, K, L, M, N and O with Excel's cached
  * results at master's valuation date (L1) and rates (M1, N1). Then, for products whose
  * Final Expiries are all in the past, rebuild column D from the bundled Yahoo closes.
- *   npm run verify:book2
+ *   npm run verify:master
  */
 import fs from "node:fs";
 import path from "node:path";

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { ChevronLeft, ChevronRight, Shuffle } from "lucide-react";
 import { clsx } from "clsx";
 
@@ -32,7 +32,7 @@ export function Segmented<T extends string | number>({
   );
 }
 
-/** Path number picker: type a number, step with the arrows, jump to a marked path or a random one. */
+/** Path number dropdown with previous, next and random buttons and jumps to marked paths. */
 export function PathPicker({
   value,
   max,
@@ -44,32 +44,17 @@ export function PathPicker({
   onChange: (p: number) => void;
   marks?: ReadonlyArray<{ label: string; path: number }>;
 }) {
-  const [text, setText] = useState(String(value));
-  useEffect(() => setText(String(value)), [value]);
   const clamp = (n: number) => Math.min(max, Math.max(1, Math.round(n)));
-  const commit = () => {
-    const n = Number(text);
-    if (Number.isFinite(n) && text.trim()) onChange(clamp(n));
-    else setText(String(value));
-  };
+  const options = useMemo(() => Array.from({ length: max }, (_, i) => <option key={i + 1} value={i + 1}>{`Path ${(i + 1).toLocaleString("en-IN")}`}</option>), [max]);
   return (
     <div className="path-picker">
       <button type="button" className="combo-icon" aria-label="Previous path" disabled={value <= 1} onClick={() => onChange(clamp(value - 1))}>
         <ChevronLeft className="h-4 w-4" aria-hidden />
       </button>
-      <label className="path-picker-field">
-        <span>Path</span>
-        <input
-          aria-label="Path number"
-          className="desk-input path-picker-input"
-          inputMode="numeric"
-          value={text}
-          onChange={(e) => setText(e.target.value.replace(/[^0-9]/g, ""))}
-          onBlur={commit}
-          onKeyDown={(e) => e.key === "Enter" && commit()}
-        />
-        <span className="text-muted">of {max.toLocaleString("en-IN")}</span>
-      </label>
+      <select aria-label="Path number" className="desk-input desk-select path-picker-select" value={value} onChange={(e) => onChange(clamp(Number(e.target.value)))}>
+        {options}
+      </select>
+      <span className="font-ui text-xs font-bold text-muted">of {max.toLocaleString("en-IN")}</span>
       <button type="button" className="combo-icon" aria-label="Next path" disabled={value >= max} onClick={() => onChange(clamp(value + 1))}>
         <ChevronRight className="h-4 w-4" aria-hidden />
       </button>
