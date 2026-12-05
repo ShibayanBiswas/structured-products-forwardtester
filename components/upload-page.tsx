@@ -200,6 +200,9 @@ export function UploadPage() {
                 </table>
               </div>
             ) : null}
+            {!report.committed && report.diff.removed > 0 ? (
+              <ErrorNote message={`Publishing replaces the live master: ${report.diff.removed.toLocaleString("en-IN")} of ${report.live.products.toLocaleString("en-IN")} live products are not in this file and will be removed.`} />
+            ) : null}
             {report.committed ? (
               <div className="note-band">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" aria-hidden />

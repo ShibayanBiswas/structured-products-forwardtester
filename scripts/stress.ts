@@ -33,29 +33,31 @@ function check(cond: unknown, msg: string) {
 }
 
 async function call(method: "GET" | "POST", url: string, body?: unknown, label = url.split("?")[0]!): Promise<{ status: number; json: any; ms: number; headers: Headers; buf?: ArrayBuffer }> {
-  const t0 = performance.now();
-  let res: Response | null = null;
   for (let attempt = 1; ; attempt++) {
+    const t0 = performance.now();
     try {
-      res = await fetch(`${BASE}${url}`, {
+      const res = await fetch(`${BASE}${url}`, {
         method,
         headers: body instanceof FormData ? undefined : body !== undefined ? { "Content-Type": "application/json" } : undefined,
         body: body instanceof FormData ? body : body !== undefined ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
       });
-      break;
+      const ms = performance.now() - t0;
+      const ct = res.headers.get("content-type") ?? "";
+      const out = ct.includes("json")
+        ? { status: res.status, json: await res.json(), ms, headers: res.headers }
+        : ct.includes("spreadsheet")
+          ? { status: res.status, json: null, ms, headers: res.headers, buf: await res.arrayBuffer() }
+          : { status: res.status, json: await res.text(), ms, headers: res.headers };
+      (timings[label] ??= []).push(ms);
+      return out;
     } catch (e) {
-      // A dropped connection is the network, not the app; retry it twice before failing.
+      // A connection dropped while sending or reading the body is the network, not the app;
+      // the whole request is retried twice before it counts as a failure.
       if (attempt >= 3) throw e;
       networkRetries++;
       await new Promise((r) => setTimeout(r, 1500 * attempt));
     }
   }
-  const ms = performance.now() - t0;
-  (timings[label] ??= []).push(ms);
-  const ct = res.headers.get("content-type") ?? "";
-  if (ct.includes("json")) return { status: res.status, json: await res.json(), ms, headers: res.headers };
-  if (ct.includes("spreadsheet")) return { status: res.status, json: null, ms, headers: res.headers, buf: await res.arrayBuffer() };
-  return { status: res.status, json: await res.text(), ms, headers: res.headers };
 }
 
 const cfg = (underlying: string, extra: Record<string, unknown> = {}) => ({ underlying, nPaths: 10000, mode: "historical", windowStart: "2001-01-01", windowEnd: "", mu: 0, sigma: 0, ...extra });
