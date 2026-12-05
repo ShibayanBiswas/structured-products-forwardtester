@@ -103,7 +103,7 @@ export function FanChart({
   height?: number;
   unit?: string;
 }) {
-  const { ref, w } = useWidth();
+  const { ref, w } = useWidth(260);
   const pal = dark ? PALETTE.dark : PALETTE.light;
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const [hover, setHover] = useState<{ x: number; y: number; dn: number } | null>(null);
@@ -293,7 +293,7 @@ export function HistogramChart({
   height?: number;
   bins?: number;
 }) {
-  const { ref, w } = useWidth();
+  const { ref, w } = useWidth(260);
   const pal = dark ? PALETTE.dark : PALETTE.light;
   const [hover, setHover] = useState<{ i: number; x: number; y: number } | null>(null);
   const h = useMemo(() => histogram(values, bins), [values, bins]);
@@ -384,7 +384,7 @@ export function PayoffChart({
   dark: boolean;
   height?: number;
 }) {
-  const { ref, w } = useWidth();
+  const { ref, w } = useWidth(260);
   const pal = dark ? PALETTE.dark : PALETTE.light;
   const [hover, setHover] = useState<{ x: number; y: number; z: number } | null>(null);
   const PAD = { top: 14, right: 18, bottom: 34, left: 62 };

@@ -8,6 +8,13 @@ import { indexOnOrBefore } from "@/lib/engine/calendar";
 import { stepForDate, type PathSet } from "@/lib/engine/pathset";
 import type { GlobalExpiry, IndexBar, Product, Underlying } from "@/lib/types";
 
+/** Last Final Expiry of an underlying across the master: where its simulation ends. */
+export function lastGlobalExpiry(products: readonly Product[], underlying: Underlying): string {
+  let last = "";
+  for (const p of products) if (p.underlying === underlying && p.finalExpiries[p.finalExpiries.length - 1]! > last) last = p.finalExpiries[p.finalExpiries.length - 1]!;
+  return last;
+}
+
 export function globalExpiryDates(products: readonly Product[], underlying: Underlying): Map<string, number> {
   const counts = new Map<string, number>();
   for (const p of products) {

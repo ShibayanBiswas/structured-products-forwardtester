@@ -28,10 +28,9 @@ function parameters(wb: WorkbookStream, job: GridJob) {
   const s = job.set;
   const u = UNDERLYING_LABEL[s.underlying];
   const sh = wb.sheet("Parameters", { widths: [34, 46] });
-  sh.masthead(`${u} Monte Carlo Path Set ${s.id}`, `${s.nPaths.toLocaleString("en-IN")} GBM paths from ${formatDeskDate(s.asof)} to ${formatDeskDate(s.endDate)}, ${s.nSteps.toLocaleString("en-IN")} sessions`);
+  sh.masthead(`${u} Monte Carlo Paths`, `${s.nPaths.toLocaleString("en-IN")} GBM paths from ${formatDeskDate(s.asof)} to the last global expiry ${formatDeskDate(s.endDate)}, ${s.nSteps.toLocaleString("en-IN")} sessions`);
   const A = job.sessionsPerYear;
   sh.facts([
-    ["Path Set ID", s.id],
     ["Underlying", u],
     ["Mode", s.mode === "historical" ? `Historical window ${formatDeskDate(s.windowStart)} to ${formatDeskDate(s.windowEnd)}` : "Custom μ and σ"],
     ["Daily Returns In Window", s.nReturns || "-"],
@@ -46,8 +45,7 @@ function parameters(wb: WorkbookStream, job: GridJob) {
     ["Model Forward Growth e^(μA) − 1", Math.expm1(s.mu * A), ST.pct],
     ["Median Growth e^(νA) − 1", Math.expm1(s.drift * A), ST.pct],
     ["Paths", s.nPaths, ST.int],
-    ["Tenor Days", s.tenorDays, ST.int],
-    ["Simulation End (As-of + Tenor)", formatDeskDate(s.endDate)],
+    ["Simulation End (Last Global Expiry)", formatDeskDate(s.endDate)],
     ["Simulated Sessions", s.nSteps, ST.int],
     ["Projected Holidays Skipped", s.projectedHolidays, ST.int],
     ["Random Seed", s.seed, ST.int],
@@ -76,7 +74,7 @@ function expiryWorkbook(wb: WorkbookStream, job: GridJob, progress: Progress) {
     stats.rawRow(
       numCell(excelSerial(c.date), ST.date) +
         numCell(excelSerial(c.session), ST.date) +
-        textCell(c.historical ? "History" : c.beyond ? "Beyond Tenor" : "Simulated") +
+        textCell(c.historical ? "History" : c.beyond ? "Beyond Horizon" : "Simulated") +
         numCell(c.products, ST.int) +
         numCell(c.historical ? c.close ?? NaN : d?.mean ?? NaN, ST.num2) +
         numCell(d?.median ?? NaN, ST.num2) +
@@ -92,9 +90,9 @@ function expiryWorkbook(wb: WorkbookStream, job: GridJob, progress: Progress) {
   stats.end();
 
   const grid = wb.sheet("Expiry Grid", { widths: [9, ...cols.map(() => 13)], freezeRow: 7, freezeCol: 1 });
-  grid.masthead(`${u} Paths On Global Expiry Dates`, `Row = path, column = global expiry date. History columns repeat the Yahoo close; simulated columns are the path level on the last session on or before the date. Path set ${s.id}.`);
+  grid.masthead(`${u} Paths On Global Expiry Dates`, `Row = path, column = global expiry date. History columns repeat the Yahoo close; simulated columns are the path level on the last session on or before the date.`);
   grid.rawRow(textCell("Path", ST.header) + cols.map((c) => numCell(excelSerial(c.date), ST.headerDate)).join(""), 30);
-  grid.rawRow(textCell("Source", ST.label) + cols.map((c) => textCell(c.historical ? "History" : c.beyond ? "Beyond Tenor" : "Simulated", ST.label)).join(""));
+  grid.rawRow(textCell("Source", ST.label) + cols.map((c) => textCell(c.historical ? "History" : c.beyond ? "Beyond Horizon" : "Simulated", ST.label)).join(""));
   const buf = new Float64Array(steps.length);
   const histCells = cols.map((c) => (c.historical ? numCell(c.close ?? NaN, ST.hist) : null));
   for (let p = 1; p <= s.nPaths; p++) {
@@ -121,7 +119,7 @@ function dailyWorkbook(wb: WorkbookStream, job: GridJob, progress: Progress) {
     const from = k * PATHS_PER_SHEET + 1;
     const to = Math.min(s.nPaths, from + PATHS_PER_SHEET - 1);
     const sh = wb.sheet(`Paths ${from}-${to}`, { widths: [9, ...dates.map(() => 11)], freezeRow: 6, freezeCol: 1, mergeWidth: 14 });
-    sh.masthead(`${u} Daily Paths ${from.toLocaleString("en-IN")} To ${to.toLocaleString("en-IN")}`, `Row = path, column = session from the as-of ${formatDeskDate(s.asof)} (S0 = ${s.spot0.toFixed(2)}) to ${formatDeskDate(s.lastSimDate)}. Path set ${s.id}.`);
+    sh.masthead(`${u} Daily Paths ${from.toLocaleString("en-IN")} To ${to.toLocaleString("en-IN")}`, `Row = path, column = session from the as-of ${formatDeskDate(s.asof)} (S0 = ${s.spot0.toFixed(2)}) to ${formatDeskDate(s.lastSimDate)}.`);
     sh.rawRow(header, 30);
     for (let p = from; p <= to; p++) {
       generatePath(s, p, row);

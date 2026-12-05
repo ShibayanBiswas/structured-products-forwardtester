@@ -1,6 +1,6 @@
 /**
  * Product master reader. Accepts either
- *   - the desk master in the Book2 layout, where Coupon is a live Excel formula of the
+ *   - the desk master layout, where Coupon is a live Excel formula of the
  *     underlying return column (F3), or
  *   - the sample template from /api/template, where Payoff Formula is text in Z.
  * Columns are found by header text on any of the first 30 rows of the first sheet that has
@@ -19,7 +19,7 @@ export type ParsedMaster = {
   issues: ParseIssue[];
   sheet: string;
   headerRow: number;
-  layout: "book2" | "template";
+  layout: "master" | "template";
 };
 
 type Field = "productCode" | "finalExpiries" | "initialLevel" | "issuePrice" | "payoff" | "debtComponent" | "maturityDate" | "underlying" | "underlyingReturn";
@@ -219,7 +219,7 @@ export async function parseProductWorkbook(data: ArrayBuffer | Uint8Array): Prom
     const live = formulaOf(pc);
     try {
       if (live) {
-        layout = "book2";
+        layout = "master";
         payoff = normalizeFormula(live, returnColumn);
       } else {
         const t = text(plain(pc.value));

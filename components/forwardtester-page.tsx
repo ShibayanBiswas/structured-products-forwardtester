@@ -71,7 +71,7 @@ const METHOD: Record<TabId, { formulas: Formula[]; symbols: SymbolDef[] }> = {
       { tex: R`D`, meaning: "Final Fixing Level of the path" },
       { tex: R`V`, meaning: "Valuation Date" },
       { tex: R`r_d,\ r_v`, meaning: "Debt Discount Rate and Derivative Discount Rate" },
-      { tex: R`A \dots O`, meaning: "Book2 column letters" },
+      { tex: R`A \dots O`, meaning: "Product master column letters" },
     ],
   },
   stats: {
@@ -79,7 +79,7 @@ const METHOD: Record<TabId, { formulas: Formula[]; symbols: SymbolDef[] }> = {
       { label: "Mean And Std Dev", tex: R`\bar{X} = \frac{1}{N} \sum_{p=1}^{N} X^{(p)}, \qquad s = \sqrt{\frac{1}{N-1} \sum_{p=1}^{N} \left(X^{(p)} - \bar{X}\right)^{2}}` },
       { label: "Standard Error", tex: R`\text{SE}(\bar{X}) = s / \sqrt{N}` },
       { label: "Percentile", tex: R`Q(q) = X_{(\lfloor h \rfloor)} + (h - \lfloor h \rfloor)\left(X_{(\lceil h \rceil)} - X_{(\lfloor h \rfloor)}\right), \quad h = (N - 1)\,q` },
-      { label: "Book2 Method", tex: R`O^{\text{Book2}} = O\left(\bar{D}\right), \qquad \bar{D} = \frac{1}{N} \sum_{p} D^{(p)}` },
+      { label: "Mean Fixing Method", tex: R`O^{\text{mean fixing}} = O\left(\bar{D}\right), \qquad \bar{D} = \frac{1}{N} \sum_{p} D^{(p)}` },
       { label: "Jensen Gap", tex: R`\bar{O} - O\left(\bar{D}\right) \ne 0 \text{ whenever the payoff is not linear in } D` },
     ],
     symbols: [
@@ -210,7 +210,7 @@ export function ForwardtesterPage() {
 
   // A result belongs to its inputs and path set; changing either clears it.
   useEffect(() => {
-    setResult((r) => (r && product && r.product.productCode === product.productCode && config && r.pathSet.id === summary?.meta.id ? r : null));
+    setResult((r) => (r && product && r.product.productCode === product.productCode && config && r.pathSet.asof === summary?.meta.asof && r.pathSet.nPaths === summary?.meta.nPaths && r.pathSet.mu === summary?.meta.mu && r.pathSet.sigma === summary?.meta.sigma ? r : null));
   }, [product, config, summary]);
 
   const previewValuation = product && vdOk && debtRate != null && derivRate != null ? valuationOf(product, { valuationDate, debtRate, derivRate }) : null;
@@ -269,8 +269,8 @@ export function ForwardtesterPage() {
             <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
             {summary ? (
               <span>
-                Runs on path set <b>{summary.meta.id}</b>: {summary.meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[underlying]} paths from {formatDeskDate(summary.meta.asof)} at {formatNumber(summary.meta.spot0)},{" "}
-                {summary.meta.mode === "historical" ? `μ and σ from ${formatDeskDate(summary.meta.windowStart)}` : "custom μ and σ"}, tenor {summary.meta.tenorDays.toLocaleString("en-IN")} days.{" "}
+                Runs on {summary.meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[underlying]} paths from {formatDeskDate(summary.meta.asof)} at {formatNumber(summary.meta.spot0)} to the last global expiry {formatDeskDate(summary.meta.endDate)},{" "}
+                {summary.meta.mode === "historical" ? `μ and σ from ${formatDeskDate(summary.meta.windowStart)}` : "custom μ and σ"}.{" "}
                 <Link href="/intel" className="font-bold text-maroon underline decoration-gold underline-offset-2 dark:text-gold">
                   Change on Intel
                 </Link>
@@ -387,7 +387,7 @@ function nearestPath(values: number[], target: number): number {
 
 function subtitleOf(r: ForwardTestPayload): string {
   const v = r.valuation;
-  return `${r.product.productCode}  Valuation ${formatDeskDate(v.valuationDate)}  Debt ${formatPercent(v.debtRate)}  Derivative ${formatPercent(v.derivRate)}  Path set ${r.pathSet.id}, ${r.pathSet.nPaths.toLocaleString("en-IN")} paths from ${formatDeskDate(r.pathSet.asof)}`;
+  return `${r.product.productCode}  Valuation ${formatDeskDate(v.valuationDate)}  Debt ${formatPercent(v.debtRate)}  Derivative ${formatPercent(v.derivRate)}  ${r.pathSet.nPaths.toLocaleString("en-IN")} paths from ${formatDeskDate(r.pathSet.asof)}`;
 }
 
 function inputFacts(r: ForwardTestPayload): Fact[] {
@@ -402,7 +402,6 @@ function inputFacts(r: ForwardTestPayload): Fact[] {
     { label: "Derivative Discount Rate", value: v.derivRate, kind: "pct" },
     { label: "Residual Time (Days)", value: v.residualDays, kind: "int" },
     { label: "Debt Disc Value", value: v.debtDisc, kind: "rupee" },
-    { label: "Path Set ID", value: s.id, kind: "text" },
     { label: "Paths", value: s.nPaths, kind: "int" },
     { label: "As-of And Spot", value: `${formatDeskDate(s.asof)} at ${formatNumber(s.spot0)}`, kind: "text" },
     { label: "GBM Mode", value: s.mode === "historical" ? `Historical ${formatDeskDate(s.windowStart)} to ${formatDeskDate(s.windowEnd)}` : "Custom", kind: "text" },
@@ -410,7 +409,7 @@ function inputFacts(r: ForwardTestPayload): Fact[] {
     { label: "Daily σ", value: s.sigma, kind: "pct4" },
     { label: "Probability Coupon Above Zero", value: r.probabilities.couponPositive, kind: "pct" },
     { label: "Probability Of Capital Loss", value: r.probabilities.capitalLoss, kind: "pct" },
-    { label: "Book2 Method Curr Prd Value/deb", value: r.book2.value, kind: "rupee" },
+    { label: "Mean Fixing Method Curr Prd Value/deb", value: r.meanFixing.value, kind: "rupee" },
   ];
 }
 
@@ -434,7 +433,7 @@ function sheetsFor(r: ForwardTestPayload, p: number): AnySheet[] {
       columns: OBSERVATION_COLUMNS,
       rows: observationRows(r, p),
     },
-    { name: "Path Ledger", title: "Book2 Row For Every Path", subtitle: sub, columns: LEDGER_COLUMNS, rows: paths.map((pp) => ledgerRow(r, pp)) },
+    { name: "Path Ledger", title: "Valuation Row For Every Path", subtitle: sub, columns: LEDGER_COLUMNS, rows: paths.map((pp) => ledgerRow(r, pp)) },
     { name: "Observation Levels", title: "Index Level On Every Final Expiry, Every Path", subtitle: sub, columns: levelCols, rows: paths },
   ];
 }
@@ -452,7 +451,7 @@ function ResultHeader({ result, tab, setTab, path, setPath }: { result: ForwardT
   );
   return (
     <DeskCard
-      kicker={`Forward test on ${result.pathSet.nPaths.toLocaleString("en-IN")} paths, ${result.elapsedMs} ms on the server`}
+      kicker={`Forward test on ${result.pathSet.nPaths.toLocaleString("en-IN")} paths`}
       title={result.product.productCode}
       icon={Calculator}
       actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}`} label="Download Full Forward Test" sheets={() => sheetsFor(result, path)} />}
@@ -463,7 +462,7 @@ function ResultHeader({ result, tab, setTab, path, setPath }: { result: ForwardT
         <KpiCard label="Mean Coupon" value={formatPercent(s.coupon.mean)} note={`Max coupon on ${formatPercent(pr.maxCoupon)} of paths`} />
         <KpiCard label="Coupon Above Zero" value={formatPercent(pr.couponPositive)} note={`Zero ${formatPercent(pr.couponZero)}  Loss ${formatPercent(pr.capitalLoss)}`} />
         <KpiCard label="Mean Underlying Return" value={formatPercent(s.ret.mean)} note={`Index up on ${formatPercent(pr.indexUp)} of paths`} />
-        <KpiCard label="Book2 Method Value" value={formatRupee(result.book2.value)} note={`On the mean fixing ${formatNumber(result.book2.fixing)}`} />
+        <KpiCard label="Mean Fixing Method Value" value={formatRupee(result.meanFixing.value)} note={`On the mean fixing ${formatNumber(result.meanFixing.fixing)}`} />
       </div>
       {result.valuation.matured ? <p className="mt-3 font-ui text-xs text-muted">Matured on {formatDeskDate(result.product.maturityDate)}: Residual Time floors at 0, so the value is the Final Value.</p> : null}
       <div className="mt-4 toolbar-row">
@@ -521,7 +520,7 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
             <KpiCard label="Final Value" value={formatRupee(row.finalValue)} />
             <KpiCard label="Curr Prd Value/deb" value={formatRupee(row.value)} />
           </div>
-          {summary && summary.meta.id === result.pathSet.id ? (
+          {summary && summary.meta.asof === result.pathSet.asof && summary.meta.mu === result.pathSet.mu && summary.meta.sigma === result.pathSet.sigma && summary.meta.nPaths === result.pathSet.nPaths ? (
             <FanChart
               history={summary.history}
               bands={summary.bands}
@@ -537,7 +536,7 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
         kicker="Click a row to select the path"
         title="Path Ledger"
         icon={ListChecks}
-        actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}-Path-Ledger`} sheets={() => [{ name: "Path Ledger", title: "Book2 Row For Every Path", subtitle: sub, columns: LEDGER_COLUMNS, rows: ledger }]} />}
+        actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}-Path-Ledger`} sheets={() => [{ name: "Path Ledger", title: "Valuation Row For Every Path", subtitle: sub, columns: LEDGER_COLUMNS, rows: ledger }]} />}
       >
         <DataTable columns={LEDGER_COLUMNS} rows={ledger} rowKey={(r) => String(r.path)} selectedKey={String(path)} onRowClick={(r) => setPath(r.path)} maxHeight="min(60vh, 34rem)" />
       </DeskCard>
@@ -577,7 +576,7 @@ function PathCardsTab({ result, path }: { result: ForwardTestPayload; path: numb
   const payoff = payoffTex(p.payoffFormula, "F");
   const levelsSum = obs.map((o) => num(o.level)).join(" + ");
   return (
-    <DeskCard kicker={`Book2 columns for path ${path.toLocaleString("en-IN")}`} title="Path Cards" icon={LayoutGrid} actions={<DownloadButton fileName={`SP-Forwardtester-${p.productCode}-Path-${path}`} sheets={() => [sheetsFor(result, path)[1]!]} />}>
+    <DeskCard kicker={`Product master columns for path ${path.toLocaleString("en-IN")}`} title="Path Cards" icon={LayoutGrid} actions={<DownloadButton fileName={`SP-Forwardtester-${p.productCode}-Path-${path}`} sheets={() => [sheetsFor(result, path)[1]!]} />}>
       <div className="space-y-4">
         <MethodDropdown formulas={METHOD.cards.formulas} symbols={METHOD.cards.symbols} />
         <div className="formula-grid">
@@ -612,7 +611,7 @@ function StatsTab({ result, path, dark }: { result: ForwardTestPayload; path: nu
   const fmt = (v: number) => formatCell(meta.kind === "pct" ? "pct4" : meta.kind, v);
   const evaluate = useMemo(() => compilePayoff(result.product.payoffFormula).evaluate, [result.product.payoffFormula]);
   const values = result.metrics[metric];
-  const b2 = result.book2[metric];
+  const b2 = result.meanFixing[metric];
   return (
     <DeskCard
       kicker={`Over all ${result.pathSet.nPaths.toLocaleString("en-IN")} paths`}
@@ -634,7 +633,7 @@ function StatsTab({ result, path, dark }: { result: ForwardTestPayload; path: nu
           <KpiCard label="Min" value={fmt(d.min)} note={`Path ${d.minPath.toLocaleString("en-IN")}`} />
           <KpiCard label="Max" value={fmt(d.max)} note={`Path ${d.maxPath.toLocaleString("en-IN")}`} />
           <KpiCard label="Std Dev" value={fmt(d.stdev)} note={`5% to 95%: ${fmt(d.p5)} to ${fmt(d.p95)}`} />
-          <KpiCard label="Book2 Method" value={fmt(b2)} note="On the mean Final Fixing Level" />
+          <KpiCard label="Mean Fixing Method" value={fmt(b2)} note="Valued once on the mean Final Fixing Level" />
         </div>
         <div className="chart-grid">
           <HistogramChart

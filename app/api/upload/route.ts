@@ -3,10 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { apiError, handle, json } from "@/lib/api";
 import { acquireUploadLock, getMaster, releaseUploadLock, writeMaster } from "@/lib/data/products";
 import { mongoConfigured } from "@/lib/db/mongo";
-import { addDays, todayIst } from "@/lib/dates";
+import { todayIst } from "@/lib/dates";
 import { compilePayoff } from "@/lib/engine/formula";
 import { DEFAULT_DEBT_RATE, DEFAULT_DERIV_RATE, valuationOf, valuePath } from "@/lib/engine/forwardtest";
-import { DEFAULT_TENOR_DAYS } from "@/lib/engine/pathset";
 import type { Product } from "@/lib/types";
 import { parseProductWorkbook, type ParseIssue } from "@/lib/workbook/parse";
 
@@ -63,7 +62,6 @@ export async function POST(req: Request) {
     const t0 = Date.now();
     const issues: ParseIssue[] = [...parsed.issues];
     const today = todayIst();
-    const horizon = addDays(today, DEFAULT_TENOR_DAYS);
     for (const p of parsed.products) {
       const v = valuationOf(p, { valuationDate: today, debtRate: DEFAULT_DEBT_RATE, derivRate: DEFAULT_DERIV_RATE });
       for (const move of [0, -0.3, 0.3]) {
@@ -72,9 +70,6 @@ export async function POST(req: Request) {
           issues.push({ row: 0, productCode: p.productCode, level: "error", message: `Dry run gives no value at a ${move * 100}% move` });
           break;
         }
-      }
-      if (p.finalExpiries.at(-1)! > horizon) {
-        issues.push({ row: 0, productCode: p.productCode, level: "warning", message: `Last Final Expiry is beyond the default ${DEFAULT_TENOR_DAYS} day tenor; raise Tenor Days on the Intel page to forward test it` });
       }
     }
     const dryRunMs = Date.now() - t0;

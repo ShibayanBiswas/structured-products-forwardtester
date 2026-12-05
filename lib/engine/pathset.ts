@@ -12,10 +12,6 @@ import { estimateGbm, HISTORY_FLOOR, validateCustom } from "@/lib/engine/gbm";
 import { BASE_SEED, normalStream } from "@/lib/engine/rng";
 import type { IndexBar, PathConfig, PathSetMeta } from "@/lib/types";
 
-export const DEFAULT_TENOR_DAYS = 1940;
-export const MIN_TENOR_DAYS = 30;
-export const MAX_TENOR_DAYS = 3650;
-
 export type PathSet = PathSetMeta & {
   /** Simulated sessions; step k (k ≥ 1) is dates[k − 1], step 0 is the as-of. */
   dates: string[];
@@ -31,17 +27,20 @@ function fnv1a(text: string): string {
 }
 
 export function defaultConfig(underlying: PathConfig["underlying"]): PathConfig {
-  return { underlying, nPaths: 10000, tenorDays: DEFAULT_TENOR_DAYS, mode: "historical", windowStart: HISTORY_FLOOR, windowEnd: "", mu: 0, sigma: 0 };
+  return { underlying, nPaths: 10000, mode: "historical", windowStart: HISTORY_FLOOR, windowEnd: "", mu: 0, sigma: 0 };
 }
 
-/** Validate a config against the closes and resolve every number of the path set. */
-export function resolvePathSet(config: PathConfig, bars: readonly IndexBar[]): PathSet {
+/** Shortest simulation, used only when every expiry is already history. */
+const MIN_HORIZON_DAYS = 30;
+
+/**
+ * Validate a config against the closes and resolve every number of the path set. The paths
+ * run from the as-of (the latest close) to horizonEnd, the last global expiry of the
+ * underlying, so they always cover every Final Expiry in the product master.
+ */
+export function resolvePathSet(config: PathConfig, bars: readonly IndexBar[], horizonEnd: string): PathSet {
   if (bars.length < 2) throw new Error("No index history loaded");
   const nPaths = config.nPaths === 5000 ? 5000 : 10000;
-  const tenorDays = Math.floor(Number(config.tenorDays));
-  if (!Number.isFinite(tenorDays) || tenorDays < MIN_TENOR_DAYS || tenorDays > MAX_TENOR_DAYS) {
-    throw new Error(`Tenor Days must be a whole number between ${MIN_TENOR_DAYS} and ${MAX_TENOR_DAYS}`);
-  }
   const sessions = bars.map((b) => b.date);
   const last = sessions[sessions.length - 1]!;
   let asofIdx = sessions.length - 1;
@@ -74,16 +73,16 @@ export function resolvePathSet(config: PathConfig, bars: readonly IndexBar[]): P
     windowEnd = est.windowEnd;
   }
   const drift = mu - 0.5 * sigma * sigma;
-  const endDate = addDays(asof, tenorDays);
+  const floor = addDays(asof, MIN_HORIZON_DAYS);
+  const endDate = horizonEnd > floor ? horizonEnd : floor;
   const { dates, holidays } = forwardSessions(history.map((b) => b.date), asof, endDate);
-  if (dates.length < 2) throw new Error("The tenor gives fewer than two forward sessions");
+  if (dates.length < 2) throw new Error("The horizon gives fewer than two forward sessions");
   const seed = BASE_SEED;
-  const id = fnv1a([config.underlying, asof, spot0, mu, sigma, nPaths, tenorDays, seed].join("|"));
+  const id = fnv1a([config.underlying, asof, spot0, mu, sigma, nPaths, endDate, seed].join("|"));
   return {
     id,
     underlying: config.underlying,
     nPaths,
-    tenorDays,
     mode: config.mode === "custom" ? "custom" : "historical",
     asof,
     spot0,

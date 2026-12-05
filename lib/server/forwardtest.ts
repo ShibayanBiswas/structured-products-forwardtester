@@ -1,6 +1,6 @@
 import { getMaster } from "@/lib/data/products";
 import { isValidIso, todayIst } from "@/lib/dates";
-import { book2Row, METRICS, probabilitiesOf, statsOf, valuationOf, valueAllPaths, type ForwardStats, type PathRow, type Probabilities, type Valuation } from "@/lib/engine/forwardtest";
+import { meanFixingRow, METRICS, probabilitiesOf, statsOf, valuationOf, valueAllPaths, type ForwardStats, type PathRow, type Probabilities, type Valuation } from "@/lib/engine/forwardtest";
 import { closeOnOrBefore, getBars } from "@/lib/market/series";
 import { BadRequest, expiryGrid, metaOf } from "@/lib/server/paths";
 import type { IndexBar, PathConfig, PathSetMeta, Product } from "@/lib/types";
@@ -19,8 +19,8 @@ export type ForwardTestPayload = {
   metrics: Record<(typeof METRICS)[number]["key"], number[]>;
   stats: ForwardStats;
   probabilities: Probabilities;
-  /** Book2's own method: one valuation on the average Final Fixing Level across paths. */
-  book2: PathRow;
+  /** Mean fixing method: one valuation on the average Final Fixing Level across paths. */
+  meanFixing: PathRow;
   elapsedMs: number;
 };
 
@@ -64,7 +64,7 @@ export async function runForwardTest(config: PathConfig, inputs: ForwardInputs):
   if (idx.some((i) => i == null)) throw new BadRequest("The product's Final Expiries are missing from the expiry calendar, reload the page");
   const beyond = product.finalExpiries.filter((_, j) => eg.columns[idx[j]!]!.beyond);
   if (beyond.length) {
-    throw new BadRequest(`Final Expiry ${beyond[0]} is after the simulation end ${eg.set.endDate}; raise Tenor Days on the Intel page`);
+    throw new BadRequest(`Final Expiry ${beyond[0]} is after the simulation end ${eg.set.endDate}; reload the page to pick up the latest product master`);
   }
   const k = idx.length;
   const n = eg.set.nPaths;
@@ -93,7 +93,7 @@ export async function runForwardTest(config: PathConfig, inputs: ForwardInputs):
     metrics: Object.fromEntries(METRICS.map((m) => [m.key, Array.from(metrics[m.key], m.key === "ret" || m.key === "coupon" ? r10 : r6)])) as ForwardTestPayload["metrics"],
     stats,
     probabilities: probabilitiesOf(metrics),
-    book2: book2Row(product, stats.fixing.mean, valuation),
+    meanFixing: meanFixingRow(product, stats.fixing.mean, valuation),
     elapsedMs: Date.now() - t0,
   };
 }

@@ -87,7 +87,7 @@ export function HomePage() {
       {error ? <ErrorNote message={error} /> : null}
 
       <div className="kpi-grid">
-        <KpiCard label="Products" value={health ? formatNumber(health.counts.products, 0) : "-"} note={health ? `Master ${health.source === "mongodb" ? `version ${health.version}` : "bundled Book2"}` : undefined} />
+        <KpiCard label="Products" value={health ? formatNumber(health.counts.products, 0) : "-"} note={health ? (health.source === "mongodb" ? `Uploaded master ${health.version}` : "Bundled product master") : undefined} />
         <KpiCard label="Nifty Products" value={health ? formatNumber(health.counts.nifty, 0) : "-"} />
         <KpiCard label="Sensex Products" value={health ? formatNumber(health.counts.sensex, 0) : "-"} />
         <KpiCard label="Nifty Close" value={health ? formatNumber(health.market.nifty.spot) : "-"} note={health ? formatDeskDate(health.market.nifty.lastDate) : undefined} />
@@ -95,7 +95,7 @@ export function HomePage() {
       </div>
 
       <DeskCard
-        kicker="Book2 product master, double click a product to forward test it"
+        kicker="Double click a product to forward test it"
         title="Product Master"
         icon={BookOpen}
         actions={
@@ -151,7 +151,7 @@ export function HomePage() {
                 {
                   name: `${UNDERLYING_LABEL[expiryU]} Path ${path}`,
                   title: `${UNDERLYING_LABEL[expiryU]} Global Expiry Dates, Path ${path}`,
-                  subtitle: meta ? `Path set ${meta.id}: ${meta.nPaths.toLocaleString("en-IN")} paths from ${formatDeskDate(meta.asof)} at ${formatNumber(meta.spot0)}, daily μ ${formatPercent(meta.mu, 4)}, σ ${formatPercent(meta.sigma, 4)}` : "",
+                  subtitle: meta ? `${meta.nPaths.toLocaleString("en-IN")} paths from ${formatDeskDate(meta.asof)} at ${formatNumber(meta.spot0)}, daily μ ${formatPercent(meta.mu, 4)}, σ ${formatPercent(meta.sigma, 4)}` : "",
                   columns: EXPIRY_PRICE_EXPORT_COLUMNS,
                   rows: prices ?? [],
                 },
@@ -166,7 +166,7 @@ export function HomePage() {
             <div className="note-band">
               <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
               <span>
-                Path set <b>{meta.id}</b>: {meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[expiryU]} paths,{" "}
+                {meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[expiryU]} paths to the last global expiry {formatDeskDate(meta.endDate)},{" "}
                 {meta.mode === "historical" ? `μ and σ from ${formatDeskDate(meta.windowStart)} to ${formatDeskDate(meta.windowEnd)}` : "custom μ and σ"}, starting {formatDeskDate(meta.asof)} at {formatNumber(meta.spot0)}.
                 {" "}
                 <Link href="/intel" className="font-bold text-maroon underline decoration-gold underline-offset-2 dark:text-gold">

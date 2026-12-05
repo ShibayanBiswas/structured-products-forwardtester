@@ -77,7 +77,7 @@ const README: Array<[string, string]> = [
   ["Final Expiries", "Required. The averaging dates of the Final Fixing Level, comma separated, as 24-Feb-26 or 2026-02-24. The Final Fixing Level is the average of the index on these dates."],
   ["Initial Level", "Required. Index level the Underlying Return is measured from: Underlying Return = Final Fixing Level / Initial Level − 1."],
   ["Issue Price", "Required. Issue Price per debenture (FV × Upcapture). Final Value = Issue Price × (1 + Coupon)."],
-  ["Payoff Formula", "Required. The coupon as an Excel formula of Z, the Underlying Return. IF, MIN, MAX, AND, OR, NOT, ABS, ROUND, + − * / ^, comparisons and percent literals such as 15% are supported. A live Excel formula that refers to an Underlying Return column (Book2 layout) is also read."],
+  ["Payoff Formula", "Required. The coupon as an Excel formula of Z, the Underlying Return. IF, MIN, MAX, AND, OR, NOT, ABS, ROUND, + − * / ^, comparisons and percent literals such as 15% are supported. A live Excel formula that refers to an Underlying Return column (the desk master layout) is also read."],
   ["Debt Component", "Optional. Debt redeemed per debenture at maturity, discounted at the Debt Discount Rate. Blank means the Issue Price (the current dummy value)."],
   ["Derivatives Component", "Not read. Shown as Issue Price − Debt Component at issue. In a forward test the Derivative Component is Final Value − Debt Component, discounted at the Derivative Discount Rate."],
   ["Maturity Date", "Required. Residual Time = max(0, Maturity Date − Valuation Date) in days."],

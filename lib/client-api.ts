@@ -66,7 +66,7 @@ export function fetchEstimate(u: Underlying, windowStart: string, windowEnd: str
   return cached(`est|${u}|${windowStart}|${windowEnd}`, () => post("/api/gbm/estimate", { underlying: u, windowStart, windowEnd }));
 }
 
-const cfgKey = (c: PathConfig) => JSON.stringify([c.underlying, c.nPaths, c.tenorDays, c.mode, c.windowStart, c.windowEnd, c.mu, c.sigma, c.asof ?? ""]);
+const cfgKey = (c: PathConfig) => JSON.stringify([c.underlying, c.nPaths, c.mode, c.windowStart, c.windowEnd, c.mu, c.sigma, c.asof ?? ""]);
 
 export function fetchSummary(config: PathConfig): Promise<PathSummary> {
   return cached(`sum|${cfgKey(config)}`, () => post("/api/paths/summary", { config }));
@@ -90,7 +90,7 @@ export type UploadReport = {
   file: string;
   sheet: string;
   headerRow: number;
-  layout: "book2" | "template";
+  layout: "master" | "template";
   products: number;
   nifty: number;
   sensex: number;

@@ -13,9 +13,9 @@
     "typecheck": "tsc --noEmit",
     "bake:market": "tsx scripts/bake-market.ts",
     "bake:products": "tsx scripts/bake-products.ts",
-    "verify:book2": "tsx scripts/verify-book2.ts",
+    "verify:master": "tsx scripts/verify-master.ts",
     "verify:engine": "tsx scripts/verify-engine.ts",
-    "verify": "npm run typecheck && npm run verify:book2 && npm run verify:engine",
+    "verify": "npm run typecheck && npm run verify:master && npm run verify:engine",
     "stress": "tsx scripts/stress.ts"
   },
   "dependencies": {

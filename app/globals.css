@@ -685,7 +685,7 @@ select {
   }
 
   .data-table tbody td.clip {
-    max-width: 34rem;
+    max-width: 22rem;
     overflow: hidden;
     text-overflow: ellipsis;
   }

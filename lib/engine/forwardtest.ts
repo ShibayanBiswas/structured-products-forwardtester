@@ -1,5 +1,5 @@
 /**
- * Forward test of one product on every path, column for column as Book2:
+ * Forward test of one product on every path, column for column as the desk product master:
  *
  *   D  Final Fixing Level   = average of the index on the Final Expiries dates
  *   F  Underlying Return    = D / C − 1                       (C = Initial Level)
@@ -61,7 +61,7 @@ export function valuationOf(product: Product, inputs: ValuationInputs): Valuatio
 
 export type PathRow = Record<MetricKey, number> & { path: number; debtComponent: number; debtDisc: number };
 
-/** Book2 row for one path from its levels on the Final Expiries dates. */
+/** Valuation row for one path from its levels on the Final Expiries dates. */
 export function valuePath(product: Product, levels: ArrayLike<number>, v: Valuation, path = 0): PathRow {
   const payoff = compilePayoff(product.payoffFormula).evaluate;
   let sum = 0;
@@ -138,7 +138,7 @@ export function probabilitiesOf(m: ForwardMetrics): Probabilities {
   };
 }
 
-/** Book2 itself prices once, on the average fixing across paths (its column D). */
-export function book2Row(product: Product, meanFixing: number, v: Valuation): PathRow {
+/** Mean fixing method: one valuation on the average Final Fixing Level across paths. */
+export function meanFixingRow(product: Product, meanFixing: number, v: Valuation): PathRow {
   return valuePath(product, [meanFixing], v, 0);
 }

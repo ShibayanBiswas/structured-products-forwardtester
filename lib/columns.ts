@@ -3,7 +3,7 @@ import { METRICS, type ForwardStats } from "@/lib/engine/forwardtest";
 import type { Column } from "@/lib/format";
 import type { Product } from "@/lib/types";
 
-/** Product master, Book2 columns. Derivatives Component at issue = Issue Price − Debt Component. */
+/** Product master columns. Derivatives Component at issue = Issue Price − Debt Component. */
 export const PRODUCT_COLUMNS: Column<Product>[] = [
   { key: "productCode", label: "Product Code", kind: "text", value: (p) => p.productCode, pinned: true },
   { key: "finalExpiries", label: "Final Expiries", kind: "text", value: (p) => p.finalExpiries.map(formatShortDeskDate).join(", "), clip: true },
@@ -54,7 +54,7 @@ export type LedgerRow = {
   value: number;
 };
 
-/** One Book2 row per path. */
+/** One valuation row per path. */
 export const LEDGER_COLUMNS: Column<LedgerRow>[] = [
   { key: "path", label: "Path", kind: "int", value: (r) => r.path, pinned: true },
   { key: "fixing", label: "Final Fixing Level", kind: "num2", value: (r) => r.fixing },
@@ -83,7 +83,7 @@ export const STAT_NAMES: ReadonlyArray<{ key: StatName; label: string }> = [
 
 export type StatRow = { stat: StatName; label: string; stats: ForwardStats };
 
-/** Rows are statistics over every path, columns the Book2 metrics, each in its own format. */
+/** Rows are statistics over every path, columns the valuation metrics, each in its own format. */
 export const STAT_COLUMNS: Column<StatRow>[] = [
   { key: "label", label: "Statistic", kind: "text", value: (r) => r.label, pinned: true },
   ...METRICS.map((m) => ({ key: m.key, label: m.label, kind: m.kind === "pct" ? ("pct4" as const) : m.kind, value: (r: StatRow) => r.stats[m.key][r.stat] })),

@@ -8,7 +8,7 @@ import niftyJson from "@/lib/data/nifty.json";
 import sensexJson from "@/lib/data/sensex.json";
 import { addDays, isWeekday } from "@/lib/dates";
 import { indexOnOrBefore, stableHolidayKeys } from "@/lib/engine/calendar";
-import { expiryColumns, globalExpiryDates } from "@/lib/engine/expiries";
+import { expiryColumns, globalExpiryDates, lastGlobalExpiry } from "@/lib/engine/expiries";
 import { compilePayoff, FormulaError, normalizeFormula, payoffTex } from "@/lib/engine/formula";
 import { valuationOf, valueAllPaths, valuePath } from "@/lib/engine/forwardtest";
 import { theoreticalMean } from "@/lib/engine/gbm";
@@ -39,38 +39,35 @@ function section(name: string) {
 
 async function main() {
   section("Path set resolution");
-  const set = resolvePathSet(defaultConfig("nifty"), NIFTY);
+  const H = { nifty: lastGlobalExpiry(PRODUCTS, "nifty"), sensex: lastGlobalExpiry(PRODUCTS, "sensex") };
+  const set = resolvePathSet(defaultConfig("nifty"), NIFTY, H.nifty);
   console.log(`  ${set.id}: as-of ${set.asof} S0 ${set.spot0} μ ${set.mu.toExponential(4)} σ ${set.sigma.toExponential(4)} ν ${set.drift.toExponential(4)} steps ${set.nSteps} end ${set.endDate}`);
   ok(set.asof === NIFTY.at(-1)!.date && set.spot0 === NIFTY.at(-1)!.close, "as-of is the last close");
   ok(set.dates.every(isWeekday), "forward sessions are weekdays");
   ok(set.dates.every((d, i) => i === 0 || d > set.dates[i - 1]!), "forward sessions ascend");
   ok(set.dates[0]! > set.asof && set.lastSimDate <= set.endDate, "sessions lie in (as-of, end]");
+  ok(set.endDate === H.nifty, `paths end on the last global expiry ${H.nifty}`);
   const keys = stableHolidayKeys(NIFTY.map((b) => b.date), set.asof);
   ok(["01-26", "08-15", "10-02", "12-25", "05-01"].every((k) => keys.has(k)), "fixed national holidays projected");
   ok(!set.dates.some((d) => keys.has(d.slice(5))), "no projected holiday is a session");
-  const again = resolvePathSet(defaultConfig("nifty"), NIFTY);
+  const again = resolvePathSet(defaultConfig("nifty"), NIFTY, H.nifty);
   ok(again.id === set.id, "same inputs give the same path set id");
-  const other = resolvePathSet({ ...defaultConfig("nifty"), nPaths: 5000 }, NIFTY);
+  const other = resolvePathSet({ ...defaultConfig("nifty"), nPaths: 5000 }, NIFTY, H.nifty);
   ok(other.id !== set.id, "different path count changes the id");
+  const past = resolvePathSet(defaultConfig("nifty"), NIFTY, "2020-01-01");
+  ok(past.endDate > past.asof && past.nSteps > 10, "an all-history horizon still simulates a minimal window");
   let threw = false;
   try {
-    resolvePathSet({ ...defaultConfig("nifty"), tenorDays: 5 }, NIFTY);
-  } catch {
-    threw = true;
-  }
-  ok(threw, "tenor below the floor is rejected");
-  threw = false;
-  try {
-    resolvePathSet({ ...defaultConfig("nifty"), mode: "custom", mu: 0.5, sigma: 0.01 }, NIFTY);
+    resolvePathSet({ ...defaultConfig("nifty"), mode: "custom", mu: 0.5, sigma: 0.01 }, NIFTY, H.nifty);
   } catch {
     threw = true;
   }
   ok(threw, "custom μ out of range is rejected");
-  const custom = resolvePathSet({ ...defaultConfig("sensex"), mode: "custom", mu: 0.0005, sigma: 0.012 }, SENSEX);
+  const custom = resolvePathSet({ ...defaultConfig("sensex"), mode: "custom", mu: 0.0005, sigma: 0.012 }, SENSEX, H.sensex);
   ok(custom.mu === 0.0005 && custom.sigma === 0.012 && Math.abs(custom.drift - (0.0005 - 0.5 * 0.012 ** 2)) < 1e-15, "custom μ, σ and drift");
-  const window = resolvePathSet({ ...defaultConfig("nifty"), windowStart: "2015-01-01", windowEnd: "2020-12-31" }, NIFTY);
+  const window = resolvePathSet({ ...defaultConfig("nifty"), windowStart: "2015-01-01", windowEnd: "2020-12-31" }, NIFTY, H.nifty);
   ok(window.windowStart >= "2015-01-01" && window.windowEnd <= "2020-12-31" && window.mu !== set.mu, "historical window bounds the estimate");
-  const pinned = resolvePathSet({ ...defaultConfig("nifty"), asof: "2026-06-30" }, NIFTY);
+  const pinned = resolvePathSet({ ...defaultConfig("nifty"), asof: "2026-06-30" }, NIFTY, H.nifty);
   ok(pinned.asof === "2026-06-30" && pinned.spot0 === NIFTY[indexOnOrBefore(NIFTY.map((b) => b.date), "2026-06-30")]!.close, "pinned as-of uses that close");
 
   section("Determinism and independence");
@@ -156,12 +153,12 @@ async function main() {
 
   section("Global expiries");
   for (const [u, b] of [["nifty", NIFTY], ["sensex", SENSEX]] as const) {
-    const s = resolvePathSet(defaultConfig(u), b);
+    const s = resolvePathSet(defaultConfig(u), b, H[u]);
     const cols = expiryColumns(globalExpiryDates(PRODUCTS, u), b, s);
     const hist = cols.filter((c) => c.historical);
     const beyond = cols.filter((c) => c.beyond);
     console.log(`  ${u}: ${cols.length} dates, ${hist.length} history, ${cols.length - hist.length - beyond.length} simulated, ${beyond.length} beyond tenor`);
-    ok(beyond.length === 0, `${u}: default tenor covers every Final Expiry`);
+    ok(beyond.length === 0, `${u}: the horizon covers every Final Expiry`);
     ok(hist.every((c) => c.close != null && c.session <= c.date), `${u}: history uses the close on or before`);
     ok(cols.filter((c) => !c.historical).every((c) => c.step >= 1 && s.dates[c.step - 1]! <= c.date && (s.dates[c.step] ?? "9999") > c.date), `${u}: simulated dates read the last session on or before`);
     const moved = cols.filter((c) => !c.historical && c.session !== c.date);

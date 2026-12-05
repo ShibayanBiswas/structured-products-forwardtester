@@ -2,7 +2,7 @@
  * The product master. MongoDB holds one versioned snapshot document written by the Upload
  * page; every server instance re-checks that version at most every 30 seconds and reloads
  * when an upload changed it, so a new master reaches every instance without a redeploy.
- * The bundled Book2 master answers when MongoDB is unset, empty or unreachable.
+ * The bundled desk master answers when MongoDB is unset, empty or unreachable.
  */
 import seed from "@/lib/data/products.json";
 import { COLLECTIONS, getDb } from "@/lib/db/mongo";

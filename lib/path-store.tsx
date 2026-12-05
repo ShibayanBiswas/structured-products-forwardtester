@@ -2,8 +2,8 @@
 
 /**
  * The active path set of each underlying, shared by every page. The desk sets it on the
- * Intel page; Home and the Forwardtester read it, so a new mode, window, μ, σ, path count or
- * tenor flows through every table and chart automatically. The configs persist in this
+ * Intel page; Home and the Forwardtester read it, so a new mode, window, μ, σ or
+ * path count flows through every table and chart automatically. The configs persist in this
  * browser. The first summary pins the as-of for the session, so a mid session Yahoo update
  * never mixes two different path sets on one screen.
  */
@@ -13,7 +13,7 @@ import { fetchSummary, type PathSummary } from "@/lib/client-api";
 import { defaultConfig } from "@/lib/engine/pathset";
 import type { PathConfig, Underlying } from "@/lib/types";
 
-const KEY = "rbi-ft-paths-v2";
+const KEY = "rbi-ft-paths-v3";
 
 type Configs = Record<Underlying, PathConfig>;
 
@@ -114,13 +114,13 @@ export function PathStoreProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback((u: Underlying) => apply(u, defaultConfig(u)), [apply]);
 
-  const effective = useCallback(
-    (u: Underlying) => {
-      const s = summaries[u];
-      return s ? { ...configs[u], asof: s.meta.asof } : null;
-    },
-    [configs, summaries],
-  );
+  // One stable object per underlying, so effects keyed on the config run only when it changes.
+  const niftyAsof = summaries.nifty?.meta.asof;
+  const sensexAsof = summaries.sensex?.meta.asof;
+  const niftyEff = useMemo(() => (niftyAsof ? { ...configs.nifty, asof: niftyAsof } : null), [configs.nifty, niftyAsof]);
+  const sensexEff = useMemo(() => (sensexAsof ? { ...configs.sensex, asof: sensexAsof } : null), [configs.sensex, sensexAsof]);
+  const effectiveMap = useMemo(() => ({ nifty: niftyEff, sensex: sensexEff }), [niftyEff, sensexEff]);
+  const effective = useCallback((u: Underlying) => effectiveMap[u], [effectiveMap]);
 
   const value = useMemo<Store>(
     () => ({ configs, effective, summaries, errors, loading, ensure, retry, apply, reset }),

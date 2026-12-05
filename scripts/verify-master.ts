@@ -1,7 +1,7 @@
 /**
- * Book2 parity. For every row of the desk workbook, feed its own Final Fixing Level (column
+ * Product master parity. For every row of the desk workbook, feed its own Final Fixing Level (column
  * D) into the engine and compare columns F, G, H, K, L, M, N and O with Excel's cached
- * results at Book2's valuation date (L1) and rates (M1, N1). Then, for products whose
+ * results at master's valuation date (L1) and rates (M1, N1). Then, for products whose
  * Final Expiries are all in the past, rebuild column D from the bundled Yahoo closes.
  *   npm run verify:book2
  */
@@ -17,7 +17,7 @@ import { indexOnOrBefore } from "@/lib/engine/calendar";
 import { valuationOf, valuePath } from "@/lib/engine/forwardtest";
 import type { Product } from "@/lib/types";
 
-const FILE = path.join("reference", "Product Master Book2.xlsx");
+const FILE = path.join("reference", "Product Master.xlsx");
 
 type Packed = { dates: string[]; closes: number[] };
 
@@ -42,7 +42,7 @@ async function main() {
   const valuationDate = iso(result(ws.getCell("L1").value) as Date);
   const debtRate = Number(result(ws.getCell("M1").value));
   const derivRate = Number(result(ws.getCell("N1").value));
-  console.log(`Book2 valuation date ${valuationDate}, debt ${debtRate}, derivative ${derivRate}`);
+  console.log(`master valuation date ${valuationDate}, debt ${debtRate}, derivative ${derivRate}`);
 
   const products = new Map((bundled as { products: Product[] }).products.map((p) => [p.productCode, p]));
   const cols = { F: 6, G: 7, H: 8, K: 11, L: 12, M: 13, N: 14, O: 15 } as const;
@@ -101,7 +101,7 @@ async function main() {
     const D = Number(result(ws.getCell(r, 4).value));
     hist++;
     if (Math.abs(avg - D) < 0.01) exact++;
-    else off.push(`${code} Book2 ${D.toFixed(4)} Yahoo ${avg.toFixed(4)} (${((avg / D - 1) * 100).toFixed(3)}%)`);
+    else off.push(`${code} master ${D.toFixed(4)} Yahoo ${avg.toFixed(4)} (${((avg / D - 1) * 100).toFixed(3)}%)`);
   }
   console.log(`${hist} fully historical products: ${exact} match column D to the paisa from Yahoo closes`);
   for (const o of off.slice(0, 12)) console.log(`  differs: ${o}`);
@@ -109,7 +109,7 @@ async function main() {
     console.error(`${failures} parity failures`);
     process.exit(1);
   }
-  console.log("Book2 parity OK");
+  console.log("Product master parity OK");
 }
 
 main().catch((e) => {

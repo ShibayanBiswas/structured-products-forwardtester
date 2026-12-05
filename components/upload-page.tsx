@@ -30,7 +30,7 @@ function FilePick({ file, onFile }: { file: File | null; onFile: (f: File | null
     >
       <FileSpreadsheet className="h-6 w-6 text-gold" aria-hidden />
       <span className="font-ui text-sm font-bold text-ink">Product Master Workbook</span>
-      <span className="font-ui text-xs text-muted">{file ? `${file.name}  ${(file.size / 1024).toFixed(0)} KB` : "Drop or choose the Book2 master or the sample template (.xlsx)"}</span>
+      <span className="font-ui text-xs text-muted">{file ? `${file.name}  ${(file.size / 1024).toFixed(0)} KB` : "Drop or choose the product master or the sample template (.xlsx)"}</span>
       <input id="master-file" type="file" accept=".xlsx,.xlsm" className="sr-only" onChange={(e) => onFile(e.target.files?.[0] ?? null)} />
     </label>
   );
@@ -107,7 +107,7 @@ export function UploadPage() {
               </thead>
               <tbody>
                 {[
-                  ["Source", info.source === "mongodb" ? "MongoDB, uploaded master" : "Bundled Book2 master"],
+                  ["Source", info.source === "mongodb" ? "MongoDB, uploaded master" : "Bundled product master"],
                   ["Version", info.version],
                   ["Updated", when(info.updatedAt)],
                   ["Uploaded From", info.sources.join(", ") || "-"],
@@ -167,7 +167,7 @@ export function UploadPage() {
               <KpiCard label="Warnings" value={formatNumber(report.warnings, 0)} note="Published as they are" />
               <KpiCard label="Added" value={formatNumber(report.diff.added, 0)} note={`Removed ${report.diff.removed}`} />
               <KpiCard label="Changed" value={formatNumber(report.diff.changed, 0)} note={`Unchanged ${report.diff.unchanged}`} />
-              <KpiCard label="Layout" value={report.layout === "book2" ? "Book2" : "Template"} note={`Sheet ${report.sheet}, header row ${report.headerRow}`} />
+              <KpiCard label="Layout" value={report.layout === "master" ? "Desk Master" : "Template"} note={`Sheet ${report.sheet}, header row ${report.headerRow}`} />
             </div>
             {report.diff.sample.changed.length || report.diff.sample.added.length || report.diff.sample.removed.length ? (
               <div className="grid gap-3 font-ui text-xs md:grid-cols-3">

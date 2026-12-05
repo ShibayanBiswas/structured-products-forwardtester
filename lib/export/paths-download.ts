@@ -52,7 +52,7 @@ export async function downloadPathGrid(kind: GridKind, config: PathConfig, summa
   }).finally(() => worker.terminate());
 
   const u = config.underlying === "nifty" ? "Nifty" : "Sensex";
-  const fileName = `SP-Forwardtester-${u}-${kind === "expiries" ? "Expiry-Grid" : "Daily-Paths"}-${set.nPaths}-${set.id}.xlsx`;
+  const fileName = `SP-Forwardtester-${u}-${kind === "expiries" ? "Expiry-Grid" : "Daily-Paths"}-${set.nPaths}-Paths-${set.asof}.xlsx`;
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

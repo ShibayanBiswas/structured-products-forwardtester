@@ -6,7 +6,7 @@ export const UNDERLYING_LABEL: Record<Underlying, string> = { nifty: "Nifty", se
 
 export type IndexBar = { date: string; close: number };
 
-/** One row of the product master (Book2 layout). */
+/** One row of the product master. */
 export type Product = {
   productCode: string;
   underlying: Underlying;
@@ -31,7 +31,6 @@ export type GbmMode = "historical" | "custom";
 export type PathConfig = {
   underlying: Underlying;
   nPaths: PathCount;
-  tenorDays: number;
   mode: GbmMode;
   /** Historical estimation window, ISO. */
   windowStart: string;
@@ -58,7 +57,6 @@ export type PathSetMeta = {
   id: string;
   underlying: Underlying;
   nPaths: number;
-  tenorDays: number;
   mode: GbmMode;
   asof: string;
   spot0: number;
@@ -73,7 +71,7 @@ export type PathSetMeta = {
   nSteps: number;
   firstSimDate: string;
   lastSimDate: string;
-  /** As-of plus Tenor Days, the calendar end of the simulation. */
+  /** Last global expiry of the underlying: the paths run from the as-of to this date. */
   endDate: string;
   projectedHolidays: number;
 };

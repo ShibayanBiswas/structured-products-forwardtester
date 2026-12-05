@@ -1,11 +1,11 @@
 /**
  * Server path service: resolves a desk PathConfig on the live closes, and computes summaries,
  * slices and expiry grids with small per instance caches keyed by the path set id. The id
- * hashes as-of, spot, μ, σ, path count, tenor and seed, so a cached grid can never be served
+ * hashes as-of, spot, μ, σ, path count, horizon and seed, so a cached grid can never be served
  * for different inputs.
  */
 import { getMaster } from "@/lib/data/products";
-import { expiryColumns, globalExpiryDates, type ExpiryColumn } from "@/lib/engine/expiries";
+import { expiryColumns, globalExpiryDates, lastGlobalExpiry, type ExpiryColumn } from "@/lib/engine/expiries";
 import { theoreticalMean, theoreticalMedian, theoreticalStdev } from "@/lib/engine/gbm";
 import { generateAt, generatePath, levelGrid, resolvePathSet, stepForDate, uniqueSortedSteps, type PathSet } from "@/lib/engine/pathset";
 import { describe, percentileSorted, type Distribution } from "@/lib/engine/stats";
@@ -45,7 +45,6 @@ export function parseConfig(raw: unknown): PathConfig {
   return {
     underlying,
     nPaths,
-    tenorDays: Number(o.tenorDays),
     mode,
     windowStart: str("windowStart") || "2001-01-01",
     windowEnd: str("windowEnd"),
@@ -58,9 +57,9 @@ export function parseConfig(raw: unknown): PathConfig {
 export class BadRequest extends Error {}
 
 export async function resolve(config: PathConfig): Promise<{ set: PathSet; bars: IndexBar[] }> {
-  const bars = await getBars(config.underlying);
+  const [bars, master] = await Promise.all([getBars(config.underlying), getMaster()]);
   try {
-    return { set: resolvePathSet(config, bars), bars };
+    return { set: resolvePathSet(config, bars, lastGlobalExpiry(master.products, config.underlying)), bars };
   } catch (e) {
     throw new BadRequest(e instanceof Error ? e.message : String(e));
   }

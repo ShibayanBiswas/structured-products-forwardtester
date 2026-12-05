@@ -35,20 +35,27 @@ export function describe(values: ArrayLike<number>): Distribution {
   if (n === 0) {
     return { n: 0, mean: NaN, stdev: NaN, stderr: NaN, min: NaN, p5: NaN, p25: NaN, median: NaN, p75: NaN, p95: NaN, max: NaN, minPath: 0, maxPath: 0 };
   }
+  // Neumaier compensated sum, so 10,000 equal values average back to exactly that value.
   let sum = 0;
+  let comp = 0;
   let minI = 0;
   let maxI = 0;
   for (let i = 0; i < n; i++) {
     const v = values[i]!;
-    sum += v;
+    const t = sum + v;
+    comp += Math.abs(sum) >= Math.abs(v) ? sum - t + v : v - t + sum;
+    sum = t;
     if (v < values[minI]!) minI = i;
     if (v > values[maxI]!) maxI = i;
   }
-  const mean = sum / n;
+  const constant = values[minI] === values[maxI];
+  const mean = constant ? values[0]! : (sum + comp) / n;
   let ss = 0;
-  for (let i = 0; i < n; i++) {
-    const d = values[i]! - mean;
-    ss += d * d;
+  if (!constant) {
+    for (let i = 0; i < n; i++) {
+      const d = values[i]! - mean;
+      ss += d * d;
+    }
   }
   const stdev = n > 1 ? Math.sqrt(ss / (n - 1)) : 0;
   const sorted = Float64Array.from(values as ArrayLike<number>).sort();

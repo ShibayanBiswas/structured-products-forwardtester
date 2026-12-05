@@ -1,7 +1,7 @@
 /**
- * Bake the bundled product master from the desk workbook (Book2 layout) with the same
+ * Bake the bundled product master from the desk workbook (master layout) with the same
  * parser the Upload page uses.
- *   npm run bake:products -- "reference/Product Master Book2.xlsx"
+ *   npm run bake:products -- "reference/Product Master.xlsx"
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -9,7 +9,7 @@ import path from "node:path";
 import { parseProductWorkbook } from "@/lib/workbook/parse";
 
 async function main() {
-  const file = process.argv[2] ?? path.join("reference", "Product Master Book2.xlsx");
+  const file = process.argv[2] ?? path.join("reference", "Product Master.xlsx");
   const parsed = await parseProductWorkbook(fs.readFileSync(file));
   const errors = parsed.issues.filter((i) => i.level === "error");
   for (const i of parsed.issues) console.log(`${i.level.toUpperCase()} row ${i.row} ${i.productCode ?? ""}: ${i.message}`);

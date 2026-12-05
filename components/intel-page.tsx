@@ -16,7 +16,7 @@ import { fetchEstimate, fetchHistory, fetchSlice, type PathSummary, type Slice }
 import { HISTORY_COLUMNS, type HistoryRow } from "@/lib/columns";
 import { formatDeskDate, isValidIso } from "@/lib/dates";
 import { HISTORY_FLOOR, MU_LIMIT, SIGMA_LIMIT } from "@/lib/engine/gbm";
-import { DEFAULT_TENOR_DAYS, defaultConfig, MAX_TENOR_DAYS, MIN_TENOR_DAYS } from "@/lib/engine/pathset";
+import { defaultConfig } from "@/lib/engine/pathset";
 import { downloadPathGrid, type DownloadProgress } from "@/lib/export/paths-download";
 import { formatNumber, formatPercent, pctText, type Column } from "@/lib/format";
 import type { ExpiryStat } from "@/lib/server/paths";
@@ -41,7 +41,7 @@ const GBM_FORMULAS: Formula[] = [
   { label: "Daily Step", tex: R`S^{(p)}_{k} = S^{(p)}_{k-1}\, e^{\nu + \sigma Z^{(p)}_{k}}, \qquad Z^{(p)}_{k} \sim \mathcal{N}(0, 1) \text{ i.i.d.}` },
   { label: "As Computed", tex: R`\ln S^{(p)}_{k} = \ln S_0 + \sum_{j=1}^{k} \left(\nu + \sigma Z^{(p)}_{j}\right), \qquad S^{(p)}_{0} = S_0 = \text{as-of close}` },
   { label: "Moments After t Sessions", tex: R`\mathbb{E}\left[S_t\right] = S_0 e^{\mu t}, \qquad \operatorname{Median}\left[S_t\right] = S_0 e^{\nu t}, \qquad \operatorname{SD}\left[S_t\right] = S_0 e^{\mu t} \sqrt{e^{\sigma^{2} t} - 1}` },
-  { label: "Annualised", tex: R`\mu_{A} = \mu A, \qquad \sigma_{A} = \sigma \sqrt{A}, \qquad A = \frac{\text{simulated sessions}}{\text{tenor in years}}` },
+  { label: "Annualised", tex: R`\mu_{A} = \mu A, \qquad \sigma_{A} = \sigma \sqrt{A}, \qquad A = \frac{\text{simulated sessions}}{\text{years to the last global expiry}}` },
   { label: "Random Numbers", tex: R`Z^{(p)}_{k} \leftarrow \text{polar}\left(\text{xoshiro128**}\left(\text{splitmix32}(\text{seed}, p)\right)\right)` },
 ];
 
@@ -70,12 +70,11 @@ const FORWARD_SYMBOLS: SymbolDef[] = [
   { tex: R`\text{CAGR}`, meaning: "Compound annual growth of the index over the estimation window" },
 ];
 
-type Draft = { nPaths: PathCount; tenor: string; mode: PathConfig["mode"]; windowStart: string; windowEnd: string; mu: string; sigma: string };
+type Draft = { nPaths: PathCount; mode: PathConfig["mode"]; windowStart: string; windowEnd: string; mu: string; sigma: string };
 
 function toDraft(c: PathConfig): Draft {
   return {
     nPaths: c.nPaths,
-    tenor: String(c.tenorDays),
     mode: c.mode,
     windowStart: c.windowStart,
     windowEnd: c.windowEnd,
@@ -157,8 +156,6 @@ function GbmView({ u }: { u: Underlying }) {
   }, [summary, u]);
 
   const errors: Record<string, string> = {};
-  const tenor = Number(draft.tenor);
-  if (!Number.isInteger(tenor) || tenor < MIN_TENOR_DAYS || tenor > MAX_TENOR_DAYS) errors.tenor = `Whole days from ${MIN_TENOR_DAYS} to ${MAX_TENOR_DAYS}`;
   if (draft.mode === "historical") {
     if (!isValidIso(draft.windowStart) || draft.windowStart < HISTORY_FLOOR) errors.windowStart = `A date on or after ${formatDeskDate(HISTORY_FLOOR)}`;
     if (draft.windowEnd && (!isValidIso(draft.windowEnd) || draft.windowEnd < draft.windowStart)) errors.windowEnd = "A date after the start, or blank for the latest close";
@@ -173,7 +170,6 @@ function GbmView({ u }: { u: Underlying }) {
   const build = (): PathConfig => ({
     underlying: u,
     nPaths: draft.nPaths,
-    tenorDays: tenor,
     mode: draft.mode,
     windowStart: draft.windowStart,
     windowEnd: draft.windowEnd,
@@ -186,7 +182,7 @@ function GbmView({ u }: { u: Underlying }) {
     const t0 = performance.now();
     try {
       const s = await store.apply(u, build());
-      toast("success", `${UNDERLYING_LABEL[u]} paths ready  ${s.meta.id}`, `${s.meta.nPaths.toLocaleString("en-IN")} paths × ${s.meta.nSteps.toLocaleString("en-IN")} sessions  ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+      toast("success", `${UNDERLYING_LABEL[u]} paths ready`, `${s.meta.nPaths.toLocaleString("en-IN")} paths × ${s.meta.nSteps.toLocaleString("en-IN")} sessions  ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     } catch (e) {
       toast("error", "Path generation failed", e instanceof Error ? e.message : undefined);
     }
@@ -216,10 +212,10 @@ function GbmView({ u }: { u: Underlying }) {
               <Segmented label="Paths" value={draft.nPaths} options={[{ value: 5000, label: "5,000" }, { value: 10000, label: "10,000" }]} onChange={(v) => setDraft((d) => ({ ...d, nPaths: v }))} />,
             )}
             {field(
-              "Tenor Days",
-              <input aria-label="Tenor Days" className={clsx("desk-input", errors.tenor && "border-red-400")} inputMode="numeric" value={draft.tenor} onChange={(e) => setDraft((d) => ({ ...d, tenor: e.target.value }))} />,
-              errors.tenor,
-              `Calendar days from the as-of; the default ${DEFAULT_TENOR_DAYS} covers every Final Expiry in the master`,
+              "Horizon",
+              <div className="desk-input bg-transparent">{summary ? `${formatDeskDate(summary.meta.asof)} to ${formatDeskDate(summary.meta.endDate)}, the last global expiry` : "Latest close to the last global expiry"}</div>,
+              undefined,
+              "Set by the product master: the paths always reach the last Final Expiry of the underlying",
             )}
             {field(
               "GBM Inputs",
@@ -293,7 +289,7 @@ function GbmView({ u }: { u: Underlying }) {
             )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {dirty ? <span className="desk-chip">Not generated yet</span> : summary ? <span className="desk-chip">Active {summary.meta.id}</span> : null}
+            {dirty ? <span className="desk-chip">Not generated yet</span> : summary ? <span className="desk-chip">Active</span> : null}
             <button type="button" className="btn-ghost justify-center" onClick={() => setDraft(toDraft(defaultConfig(u)))}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               Reset To Defaults
@@ -327,7 +323,7 @@ function ParamsCard({ summary, cagr, dark }: { summary: PathSummary; cagr: numbe
   const A = summary.sessionsPerYear;
   const t = summary.terminal;
   return (
-    <DeskCard kicker={`Path set ${m.id}, ${summary.elapsedMs} ms on the server`} title="GBM Parameters" icon={Sigma}>
+    <DeskCard kicker={`${UNDERLYING_LABEL[m.underlying]} active path set`} title="GBM Parameters" icon={Sigma}>
       <div className="space-y-4">
         <MethodDropdown formulas={GBM_FORMULAS} symbols={GBM_SYMBOLS} />
         <div className="kpi-grid">
@@ -337,7 +333,7 @@ function ParamsCard({ summary, cagr, dark }: { summary: PathSummary; cagr: numbe
           <KpiCard label="Daily Drift ν" value={formatPercent(m.drift, 4)} note="μ − σ²/2" />
           <KpiCard label="Estimation" value={m.mode === "historical" ? `${m.nReturns.toLocaleString("en-IN")} returns` : "Custom"} note={m.mode === "historical" ? `${formatDeskDate(m.windowStart)} to ${formatDeskDate(m.windowEnd)}` : "Desk μ and σ"} />
           <KpiCard label="Paths × Sessions" value={`${m.nPaths.toLocaleString("en-IN")} × ${m.nSteps.toLocaleString("en-IN")}`} note={`${formatDeskDate(m.firstSimDate)} to ${formatDeskDate(m.lastSimDate)}`} />
-          <KpiCard label="Tenor" value={`${m.tenorDays.toLocaleString("en-IN")} days`} note={`${m.projectedHolidays} projected holidays, ${formatNumber(A, 1)} sessions a year`} />
+          <KpiCard label="Horizon" value={formatDeskDate(m.endDate)} note={`Last global expiry; ${m.projectedHolidays} projected holidays, ${formatNumber(A, 1)} sessions a year`} />
           <KpiCard label="Terminal Level" value={formatNumber(t.median)} note={`Median; 5% to 95%: ${formatNumber(t.p5, 0)} to ${formatNumber(t.p95, 0)}`} />
           <KpiCard label="Median Growth" value={formatPercent(Math.expm1(m.drift * A))} note={cagr != null ? `Window CAGR ${formatPercent(cagr)}` : "e^(νA) − 1"} />
         </div>
@@ -375,8 +371,8 @@ function ForwardCard({ summary }: { summary: PathSummary }) {
       icon={Activity}
       actions={
         <DownloadButton
-          fileName={`SP-Forwardtester-${UNDERLYING_LABEL[m.underlying]}-Forward-Check-${m.id}`}
-          sheets={() => [{ name: "Forward Check", title: `${UNDERLYING_LABEL[m.underlying]} GBM Forward Check`, subtitle: `Path set ${m.id}: model forward S0·e^(μt) against the mean of ${m.nPaths.toLocaleString("en-IN")} paths on every simulated global expiry`, columns: cols, rows }]}
+          fileName={`SP-Forwardtester-${UNDERLYING_LABEL[m.underlying]}-Forward-Check`}
+          sheets={() => [{ name: "Forward Check", title: `${UNDERLYING_LABEL[m.underlying]} GBM Forward Check`, subtitle: `Model forward S0·e^(μt) against the mean of ${m.nPaths.toLocaleString("en-IN")} paths on every simulated global expiry`, columns: cols, rows }]}
         />
       }
     >
@@ -394,7 +390,7 @@ function ForwardCard({ summary }: { summary: PathSummary }) {
             Every simulated path mean sits within its Monte Carlo error of S0·e^(μt): the GBM forward of the underlying is S0 grown at μA = {formatPercent(m.mu * A)} a year (continuous). These are real world paths, so this forward includes the equity risk premium; a risk neutral forward S0·e^((r−q)τ) would grow at the risk free rate less the dividend yield. The median path grows at ν, the mean log return, which reproduces the index&apos;s compound growth over the estimation window.
           </span>
         </div>
-        <DataTable columns={cols} rows={rows} rowKey={(r) => r.date} sortable={false} maxHeight="min(56vh, 30rem)" emptyText="No simulated expiry dates in this tenor" />
+        <DataTable columns={cols} rows={rows} rowKey={(r) => r.date} sortable={false} maxHeight="min(56vh, 30rem)" emptyText="No simulated expiry dates" />
       </div>
     </DeskCard>
   );
@@ -418,7 +414,7 @@ function GridView({ u }: { u: Underlying }) {
   const per = mode === "expiries" ? EXPIRY_PAGE : DAILY_PAGE;
   const pages = Math.max(1, Math.ceil(n / per));
 
-  useEffect(() => setPage(0), [mode, u, summary?.meta.id]);
+  useEffect(() => setPage(0), [mode, u, summary]);
   useEffect(() => {
     setSlice(null);
     setSliceErr(null);
@@ -482,7 +478,7 @@ function GridView({ u }: { u: Underlying }) {
 
   return (
     <>
-      <DeskCard kicker={`Path set ${m.id}`} title="Download Paths" icon={Download}>
+      <DeskCard kicker={`${UNDERLYING_LABEL[m.underlying]} active path set`} title="Download Paths" icon={Download}>
         <div className="space-y-4">
           <div className="kpi-grid">
             <KpiCard label="Paths" value={m.nPaths.toLocaleString("en-IN")} />

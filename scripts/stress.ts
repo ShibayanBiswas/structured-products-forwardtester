@@ -19,6 +19,7 @@ const FULL = !process.argv.includes("--quick");
 
 let pass = 0;
 let fail = 0;
+let networkRetries = 0;
 const failures: string[] = [];
 const timings: Record<string, number[]> = {};
 
@@ -33,11 +34,22 @@ function check(cond: unknown, msg: string) {
 
 async function call(method: "GET" | "POST", url: string, body?: unknown, label = url.split("?")[0]!): Promise<{ status: number; json: any; ms: number; headers: Headers; buf?: ArrayBuffer }> {
   const t0 = performance.now();
-  const res = await fetch(`${BASE}${url}`, {
-    method,
-    headers: body instanceof FormData ? undefined : body !== undefined ? { "Content-Type": "application/json" } : undefined,
-    body: body instanceof FormData ? body : body !== undefined ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
-  });
+  let res: Response | null = null;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      res = await fetch(`${BASE}${url}`, {
+        method,
+        headers: body instanceof FormData ? undefined : body !== undefined ? { "Content-Type": "application/json" } : undefined,
+        body: body instanceof FormData ? body : body !== undefined ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
+      });
+      break;
+    } catch (e) {
+      // A dropped connection is the network, not the app; retry it twice before failing.
+      if (attempt >= 3) throw e;
+      networkRetries++;
+      await new Promise((r) => setTimeout(r, 1500 * attempt));
+    }
+  }
   const ms = performance.now() - t0;
   (timings[label] ??= []).push(ms);
   const ct = res.headers.get("content-type") ?? "";
@@ -46,7 +58,7 @@ async function call(method: "GET" | "POST", url: string, body?: unknown, label =
   return { status: res.status, json: await res.text(), ms, headers: res.headers };
 }
 
-const cfg = (underlying: string, extra: Record<string, unknown> = {}) => ({ underlying, nPaths: 10000, tenorDays: 1940, mode: "historical", windowStart: "2001-01-01", windowEnd: "", mu: 0, sigma: 0, ...extra });
+const cfg = (underlying: string, extra: Record<string, unknown> = {}) => ({ underlying, nPaths: 10000, mode: "historical", windowStart: "2001-01-01", windowEnd: "", mu: 0, sigma: 0, ...extra });
 
 function close(a: number, b: number, tol = 1e-6) {
   return Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
@@ -98,8 +110,7 @@ async function main() {
           ["nifty", { windowStart: "2015-01-01", windowEnd: "2020-12-31" }],
           ["sensex", { mode: "custom", mu: 0.0004, sigma: 0.011 }],
           ["nifty", { mode: "custom", mu: 0, sigma: 0 }],
-          ["nifty", { tenorDays: 3650 }],
-          ["sensex", { tenorDays: 400 }],
+          ["sensex", { windowStart: "2008-01-01", windowEnd: "2009-12-31" }],
         ] as Array<[string, Record<string, unknown>]>)
       : []),
   ];
@@ -117,12 +128,12 @@ async function main() {
     check(s.bands.length > 100 && s.bands[0].p50 === s.meta.spot0, `${label}: bands start at the spot`);
     check(s.meta.sigma === 0 || maxZ < 4.5, `${label}: Monte Carlo means match the GBM forward`);
     if (s.meta.sigma === 0) check(sim.every((x: any) => close(x.dist.mean, x.theoMedian, 1e-9) && x.dist.stdev < 1e-6), `${label}: zero σ paths are deterministic`);
-    if (!extra.tenorDays || (extra.tenorDays as number) >= 1940) check(s.expiries.every((x: any) => !x.beyond), `${label}: tenor covers every expiry`);
-    else check(s.expiries.some((x: any) => x.beyond), `${label}: short tenor flags expiries beyond it`);
+    const last = products.filter((p) => p.underlying === u).reduce((a, p) => (p.finalExpiries.at(-1)! > a ? p.finalExpiries.at(-1)! : a), "");
+    check(s.meta.endDate === last && s.meta.lastSimDate <= last, `${label}: paths run to the last global expiry ${last}`);
+    check(s.expiries.every((x: any) => !x.beyond), `${label}: the horizon covers every expiry`);
     summaries[label] = s;
   }
   check((await call("POST", "/api/paths/summary", { config: cfg("nifty", { nPaths: 7 }) })).status === 400, "bad path count → 400");
-  check((await call("POST", "/api/paths/summary", { config: cfg("nifty", { tenorDays: 10 }) })).status === 400, "tenor below 30 → 400");
   check((await call("POST", "/api/paths/summary", { config: cfg("nifty", { mode: "custom", mu: 0.2, sigma: 0.01 }) })).status === 400, "custom μ out of range → 400");
   check((await call("POST", "/api/paths/summary", "{not json")).status === 400, "malformed JSON → 400");
 
@@ -204,8 +215,8 @@ async function main() {
   check((await call("POST", "/api/forwardtest", { config: ncfg, productCode: anyN.productCode, valuationDate: "2020-01-01", debtRate: 0.07, derivRate: 0.12 })).status === 400, "valuation date before the window → 400");
   check((await call("POST", "/api/forwardtest", { config: ncfg, productCode: anyN.productCode, valuationDate: today, debtRate: -1, derivRate: 0.12 })).status === 400, "negative rate → 400");
   const far = products.filter((p) => p.underlying === "sensex").sort((a, b) => b.finalExpiries.at(-1)!.localeCompare(a.finalExpiries.at(-1)!))[0]!;
-  const short = await call("POST", "/api/forwardtest", { config: cfg("sensex", { tenorDays: 400 }), productCode: far.productCode, valuationDate: today, debtRate: 0.07, derivRate: 0.12 });
-  check(short.status === 400 && String(short.json.error).includes("Tenor"), "expiry beyond the tenor → 400 with advice");
+  const farRun = await call("POST", "/api/forwardtest", { config: cfg("sensex"), productCode: far.productCode, valuationDate: today, debtRate: 0.07, derivRate: 0.12 }, "forwardtest");
+  check(farRun.status === 200 && farRun.json.observations.every((o: any) => !o.historical), `the latest expiring product ${far.productCode} is covered by the horizon`);
 
   console.log("\n== Concurrency");
   const burst = sample.slice(0, FULL ? 24 : 8);
@@ -237,10 +248,10 @@ async function main() {
   };
   const v1 = await call("POST", "/api/upload", form(tpl.buf!, "sample.xlsx", { commit: "0" }), "upload");
   check(v1.status === 200 && v1.json.products === 3 && v1.json.errors === 0 && v1.json.committed === false, "upload validates the sample without writing");
-  const book2 = path.join("reference", "Product Master Book2.xlsx");
+  const book2 = path.join("reference", "Product Master.xlsx");
   if (fs.existsSync(book2)) {
-    const v2 = await call("POST", "/api/upload", form(fs.readFileSync(book2), "Book2.xlsx", { commit: "0" }), "upload");
-    check(v2.status === 200 && v2.json.products === 2087 && v2.json.errors === 0 && v2.json.layout === "book2", `upload validates Book2 (${v2.json.products} products, ${v2.json.warnings} warnings, ${v2.json.dryRunMs} ms dry run)`);
+    const v2 = await call("POST", "/api/upload", form(fs.readFileSync(book2), "master.xlsx", { commit: "0" }), "upload");
+    check(v2.status === 200 && v2.json.products === 2087 && v2.json.errors === 0 && v2.json.layout === "book2", `upload validates master (${v2.json.products} products, ${v2.json.warnings} warnings, ${v2.json.dryRunMs} ms dry run)`);
   }
   const wrong = await call("POST", "/api/upload", form(tpl.buf!, "sample.xlsx", { commit: "1", key: "definitely-wrong" }), "upload");
   check(wrong.status === 401 || wrong.status === 503, `publish with a wrong key is refused (${wrong.status})`);
@@ -256,7 +267,7 @@ async function main() {
     const s = [...v].sort((a, b) => a - b);
     console.log(`  ${kx.padEnd(26)} n ${String(s.length).padStart(3)}  p50 ${Math.round(s[Math.floor(s.length / 2)]!)}  p95 ${Math.round(s[Math.floor(s.length * 0.95)] ?? s.at(-1)!)}  max ${Math.round(s.at(-1)!)}`);
   }
-  console.log(`\n${pass} passed, ${fail} failed`);
+  console.log(`\n${pass} passed, ${fail} failed${networkRetries ? `, ${networkRetries} network retries` : ""}`);
   if (fail) {
     for (const f of failures) console.log(`  - ${f}`);
     process.exit(1);
