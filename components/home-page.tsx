@@ -87,15 +87,15 @@ export function HomePage() {
       {error ? <ErrorNote message={error} /> : null}
 
       <div className="kpi-grid">
-        <KpiCard label="Products" value={health ? formatNumber(health.counts.products, 0) : "-"} note={health ? (health.source === "mongodb" ? `Uploaded master ${health.version}` : "Bundled product master") : undefined} />
+        <KpiCard label="Products" value={health ? formatNumber(health.counts.products, 0) : "-"} />
         <KpiCard label="Nifty Products" value={health ? formatNumber(health.counts.nifty, 0) : "-"} />
         <KpiCard label="Sensex Products" value={health ? formatNumber(health.counts.sensex, 0) : "-"} />
-        <KpiCard label="Nifty Close" value={health ? formatNumber(health.market.nifty.spot) : "-"} note={health ? formatDeskDate(health.market.nifty.lastDate) : undefined} />
-        <KpiCard label="Sensex Close" value={health ? formatNumber(health.market.sensex.spot) : "-"} note={health ? formatDeskDate(health.market.sensex.lastDate) : undefined} />
+        <KpiCard label="Nifty Close" value={health ? formatNumber(health.market.nifty.spot) : "-"} />
+        <KpiCard label="Sensex Close" value={health ? formatNumber(health.market.sensex.spot) : "-"} />
       </div>
 
       <DeskCard
-        kicker="Double click a product to forward test it"
+        kicker="Double Click A Product To Forward Test It"
         title="Product Master"
         icon={BookOpen}
         actions={
@@ -135,7 +135,7 @@ export function HomePage() {
       </DeskCard>
 
       <DeskCard
-        kicker="Every unique Final Expiries date; history from Yahoo, later dates from the chosen path"
+        kicker="Yahoo History And Simulated Path"
         title="Global Expiry Dates"
         icon={CalendarClock}
         actions={
@@ -166,8 +166,7 @@ export function HomePage() {
             <div className="note-band">
               <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
               <span>
-                {meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[expiryU]} paths to the last global expiry {formatDeskDate(meta.endDate)},{" "}
-                {meta.mode === "historical" ? `μ and σ from ${formatDeskDate(meta.windowStart)} to ${formatDeskDate(meta.windowEnd)}` : "custom μ and σ"}, starting {formatDeskDate(meta.asof)} at {formatNumber(meta.spot0)}.
+                <b>{meta.nPaths.toLocaleString("en-IN")}</b> {UNDERLYING_LABEL[expiryU]} Paths <span className="readout-arrow">·</span> <b>{formatDeskDate(meta.asof)}</b> <span className="readout-arrow">→</span> <b>{formatDeskDate(meta.endDate)}</b> <span className="readout-arrow">·</span> {meta.mode === "historical" ? "Historical μ, σ" : "Custom μ, σ"}
                 {" "}
                 <Link href="/intel" className="font-bold text-maroon underline decoration-gold underline-offset-2 dark:text-gold">
                   Change it on Intel
@@ -176,11 +175,11 @@ export function HomePage() {
             </div>
             <div className="kpi-grid">
               <KpiCard label="Expiry Dates" value={prices ? formatNumber(prices.length, 0) : "-"} />
-              <KpiCard label="History" value={prices ? formatNumber(hist, 0) : "-"} note="On or before the as-of" />
-              <KpiCard label="Simulated" value={prices ? formatNumber(sim, 0) : "-"} note={`Read from path ${path.toLocaleString("en-IN")}`} />
-              <KpiCard label="Path Terminal" value={fullPath ? formatNumber(fullPath.values.at(-1)) : "-"} note={meta ? formatDeskDate(meta.lastSimDate) : undefined} />
+              <KpiCard label="History" value={prices ? formatNumber(hist, 0) : "-"} />
+              <KpiCard label="Simulated" value={prices ? formatNumber(sim, 0) : "-"} />
+              <KpiCard label="Path Terminal" value={fullPath ? formatNumber(fullPath.values.at(-1)) : "-"} />
             </div>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4">
               {prices ? (
                 <DataTable
                   columns={EXPIRY_PRICE_COLUMNS}

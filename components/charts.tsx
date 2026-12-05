@@ -367,38 +367,49 @@ export function HistogramChart({
 
 // ---------------- Payoff curve ----------------
 
+/** Underlying returns where the payoff's slope changes: the strikes, caps and floors of the product. */
+function kinks(evaluate: (z: number) => number, lo: number, hi: number): number[] {
+  const out: number[] = [];
+  const h = 0.0005;
+  let prev = (evaluate(lo + h) - evaluate(lo)) / h;
+  for (let z = lo + h; z < hi - h; z += h) {
+    const slope = (evaluate(z + h) - evaluate(z)) / h;
+    if (Math.abs(slope - prev) > 0.05 * Math.max(1, Math.abs(prev)) && (!out.length || z - out[out.length - 1]! > 0.004)) out.push(Math.round(z * 1000) / 1000);
+    prev = slope;
+  }
+  return out;
+}
+
 /**
- * Coupon against Underlying Return from the product's formula, with the paths' returns as a
- * strip histogram on the same return axis below it, and the chosen path marked on both.
+ * Coupon against Underlying Return from the product's formula, Primary SP style: shaded payoff,
+ * kink dots at every strike, a live index move calculator and the chosen path marked.
  */
 export function PayoffChart({
   evaluate,
-  returns,
+  initialLevel,
   marker,
   dark,
-  height = 340,
+  height = 360,
 }: {
   evaluate: (z: number) => number;
-  returns: ArrayLike<number>;
+  initialLevel: number;
   marker?: { ret: number; coupon: number; label: string } | null;
   dark: boolean;
   height?: number;
 }) {
   const { ref, w } = useWidth(260);
   const pal = dark ? PALETTE.dark : PALETTE.light;
+  const [moveText, setMoveText] = useState("0");
   const [hover, setHover] = useState<{ x: number; y: number; z: number } | null>(null);
-  const PAD = { top: 14, right: 18, bottom: 34, left: 62 };
-  const STRIP = 64;
+  const move = Number.isFinite(Number(moveText)) && moveText.trim() !== "" && moveText !== "-" ? Number(moveText) / 100 : 0;
+  const PAD = { top: 18, right: 22, bottom: 44, left: 66 };
   const g = useMemo(() => {
-    let rmin = Infinity;
-    let rmax = -Infinity;
-    for (let i = 0; i < returns.length; i++) {
-      rmin = Math.min(rmin, returns[i]!);
-      rmax = Math.max(rmax, returns[i]!);
-    }
-    const lo = Math.min(-0.6, Number.isFinite(rmin) ? rmin - 0.05 : -0.6);
-    const hi = Math.max(0.8, Number.isFinite(rmax) ? rmax + 0.05 : 0.8);
-    const N = 480;
+    const lo = -0.6;
+    let hi = 0.8;
+    const ks = kinks(evaluate, -0.99, 2);
+    const lastKink = ks.filter((k) => k > 0).at(-1);
+    if (lastKink != null && lastKink + 0.15 > hi) hi = Math.min(2, lastKink + 0.15);
+    const N = 600;
     const curve: Array<[number, number]> = [];
     for (let i = 0; i <= N; i++) {
       const z = lo + ((hi - lo) * i) / N;
@@ -407,33 +418,44 @@ export function PayoffChart({
     const cs = curve.map((c) => c[1]).filter(Number.isFinite);
     let cl = Math.min(0, ...cs);
     let ch = Math.max(0, ...cs);
-    const pad = (ch - cl) * 0.08 || 0.1;
+    const pad = (ch - cl) * 0.1 || 0.1;
     cl -= pad;
     ch += pad;
-    const bins = 60;
-    const counts = new Array<number>(bins).fill(0);
-    for (let i = 0; i < returns.length; i++) {
-      const b = Math.min(bins - 1, Math.max(0, Math.floor(((returns[i]! - lo) / (hi - lo)) * bins)));
-      counts[b]! += 1;
-    }
-    return { lo, hi, curve, cl, ch, counts, bins };
-  }, [evaluate, returns]);
+    return { lo, hi, curve, cl, ch, kinks: ks.filter((k) => k >= lo && k <= hi) };
+  }, [evaluate]);
   const iw = w - PAD.left - PAD.right;
-  const ihTop = height - PAD.top - PAD.bottom - STRIP - 10;
+  const ih = height - PAD.top - PAD.bottom;
   const sx = (z: number) => PAD.left + ((z - g.lo) / (g.hi - g.lo)) * iw;
-  const sy = (c: number) => PAD.top + (1 - (c - g.cl) / (g.ch - g.cl)) * ihTop;
-  const stripTop = PAD.top + ihTop + 10;
-  const maxC = Math.max(1, ...g.counts);
-  const yt = niceTicks(g.cl, g.ch, 5);
-  const xt = niceTicks(g.lo, g.hi, Math.max(4, Math.floor(w / 110)));
-  const bw = iw / g.bins;
+  const sy = (c: number) => PAD.top + (1 - (c - g.cl) / (g.ch - g.cl)) * ih;
+  const line = linePath(g.curve.map(([z, c]) => [sx(z), sy(c)]));
+  const area = `${line}L${sx(g.hi).toFixed(1)},${sy(0).toFixed(1)}L${sx(g.lo).toFixed(1)},${sy(0).toFixed(1)}Z`;
+  const yt = niceTicks(g.cl, g.ch, 6);
+  const xt = niceTicks(g.lo, g.hi, Math.max(4, Math.floor(w / 100)));
+  const gid = dark ? "payoff-fill-dark" : "payoff-fill-light";
+  const moveIn = move >= g.lo && move <= g.hi;
   return (
     <div className="chart-box" ref={ref}>
-      <p className="chart-title">Payoff: Coupon Against Underlying Return</p>
+      <div className="payoff-calc">
+        <label className="payoff-calc-cell">
+          <span className="toolbar-label">Index Move</span>
+          <span className="param-input">
+            <input aria-label="Index move" className="desk-input" inputMode="decimal" value={moveText} onChange={(e) => /^-?\d*\.?\d*$/.test(e.target.value) && setMoveText(e.target.value)} />
+            <span className="param-unit">%</span>
+          </span>
+        </label>
+        <div className="payoff-calc-cell">
+          <span className="toolbar-label">Underlying Level</span>
+          <span className="payoff-calc-out">{formatNumber(initialLevel * (1 + move))}</span>
+        </div>
+        <div className="payoff-calc-cell">
+          <span className="toolbar-label">Coupon</span>
+          <span className="payoff-calc-out">{formatPercent(evaluate(move))}</span>
+        </div>
+      </div>
       <Legend
         items={[
-          { key: "curve", label: "Coupon From The Payoff Formula", color: pal.a },
-          { key: "strip", label: "Underlying Return Of Every Path", color: dark ? "rgba(79,159,224,0.55)" : "rgba(31,111,168,0.45)", fill: true },
+          { key: "curve", label: "Coupon", color: pal.a },
+          { key: "kink", label: "Payoff Kinks", color: pal.c, fill: true },
           ...(marker ? [{ key: "m", label: marker.label, color: pal.b, fill: true }] : []),
         ]}
       />
@@ -450,44 +472,51 @@ export function PayoffChart({
         }}
         onMouseLeave={() => setHover(null)}
       >
+        <defs>
+          <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor={pal.a} stopOpacity={0.42} />
+            <stop offset="100%" stopColor={pal.a} stopOpacity={0.03} />
+          </linearGradient>
+        </defs>
         {yt.map((t) => (
           <g key={t}>
-            <line x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={Math.abs(t) < 1e-12 ? pal.axis : pal.grid} strokeOpacity={Math.abs(t) < 1e-12 ? 0.6 : 1} />
+            <line x1={PAD.left} x2={w - PAD.right} y1={sy(t)} y2={sy(t)} stroke={Math.abs(t) < 1e-12 ? pal.axis : pal.grid} strokeOpacity={Math.abs(t) < 1e-12 ? 0.7 : 1} strokeDasharray={Math.abs(t) < 1e-12 ? "4 4" : undefined} />
             <text x={PAD.left - 8} y={sy(t) + 4} textAnchor="end" fontSize={11} fill={pal.axis}>
               {formatPercent(t, 0)}
             </text>
           </g>
         ))}
-        <line x1={sx(0)} x2={sx(0)} y1={PAD.top} y2={stripTop + STRIP} stroke={pal.axis} strokeOpacity={0.35} strokeDasharray="2 3" />
-        <path d={linePath(g.curve.map(([z, c]) => [sx(z), sy(c)]))} fill="none" stroke={pal.a} strokeWidth={2} strokeLinejoin="round" />
-        {g.counts.map((c, i) =>
-          c > 0 ? (
-            <rect key={i} x={PAD.left + i * bw + 1} width={Math.max(1, bw - 2)} y={stripTop + STRIP * (1 - c / maxC)} height={STRIP * (c / maxC)} rx={1.5} fill={dark ? "rgba(79,159,224,0.55)" : "rgba(31,111,168,0.45)"} />
-          ) : null,
-        )}
-        <line x1={PAD.left} x2={w - PAD.right} y1={stripTop + STRIP} y2={stripTop + STRIP} stroke={pal.axis} strokeOpacity={0.5} />
         {xt.map((t) => (
-          <text key={t} x={sx(t)} y={height - 10} textAnchor="middle" fontSize={11} fill={pal.axis}>
+          <text key={t} x={sx(t)} y={height - 24} textAnchor="middle" fontSize={11} fill={pal.axis}>
             {formatPercent(t, 0)}
           </text>
         ))}
-        {marker && Number.isFinite(marker.ret) ? (
-          <g>
-            <line x1={sx(marker.ret)} x2={sx(marker.ret)} y1={PAD.top} y2={stripTop + STRIP} stroke={pal.b} strokeWidth={1.5} strokeDasharray="4 3" />
-            <circle cx={sx(marker.ret)} cy={sy(marker.coupon)} r={5} fill={pal.b} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} />
-          </g>
+        <text x={PAD.left + iw / 2} y={height - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.axis}>
+          Underlying Return
+        </text>
+        <text x={14} y={PAD.top + ih / 2} textAnchor="middle" fontSize={11} fontWeight={700} fill={pal.a} transform={`rotate(-90 14 ${PAD.top + ih / 2})`}>
+          Coupon
+        </text>
+        <line x1={sx(0)} x2={sx(0)} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.3} strokeDasharray="2 3" />
+        <path d={area} fill={`url(#${gid})`} />
+        <path d={line} fill="none" stroke={pal.a} strokeWidth={2.2} strokeLinejoin="round" />
+        {g.kinks.map((k) => (
+          <circle key={k} cx={sx(k)} cy={sy(evaluate(k))} r={4} fill={pal.c} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} />
+        ))}
+        {moveIn ? <line x1={sx(move)} x2={sx(move)} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.55} strokeDasharray="4 4" /> : null}
+        {moveIn ? <circle cx={sx(move)} cy={sy(evaluate(move))} r={4.5} fill={pal.a} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} /> : null}
+        {marker && Number.isFinite(marker.ret) && marker.ret >= g.lo && marker.ret <= g.hi ? (
+          <circle cx={sx(marker.ret)} cy={sy(marker.coupon)} r={6} fill={pal.b} stroke={dark ? "#1c1916" : "#fffdf8"} strokeWidth={2} />
         ) : null}
-        {hover ? (
-          <g>
-            <line x1={hover.x} x2={hover.x} y1={PAD.top} y2={stripTop + STRIP} stroke={pal.axis} strokeOpacity={0.6} />
-            <circle cx={hover.x} cy={sy(evaluate(hover.z))} r={4} fill={pal.a} />
-          </g>
-        ) : null}
+        {hover ? <line x1={hover.x} x2={hover.x} y1={PAD.top} y2={PAD.top + ih} stroke={pal.axis} strokeOpacity={0.5} /> : null}
       </svg>
       {hover ? (
         <Tip x={hover.x} y={hover.y} w={w}>
           <p>
             Underlying Return <b>{formatPercent(hover.z)}</b>
+          </p>
+          <p>
+            Underlying Level <b>{formatNumber(initialLevel * (1 + hover.z))}</b>
           </p>
           <p>
             Coupon <b>{formatPercent(evaluate(hover.z))}</b>

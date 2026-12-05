@@ -45,12 +45,11 @@ export function DeskCard({
   );
 }
 
-export function KpiCard({ label, value, note }: { label: string; value: ReactNode; note?: ReactNode }) {
+export function KpiCard({ label, value }: { label: ReactNode; value: ReactNode }) {
   return (
     <div className="kpi-card">
       <p className="kpi-label">{label}</p>
       <p className="kpi-value">{value}</p>
-      {note ? <p className="kpi-note">{note}</p> : null}
     </div>
   );
 }

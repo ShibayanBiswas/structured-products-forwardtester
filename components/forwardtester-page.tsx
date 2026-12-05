@@ -39,9 +39,6 @@ const UNDERLYING_OPTIONS = [
 ];
 
 const R = String.raw;
-const num = (v: number, dp = 2) => R`\text{${formatNumber(v, dp)}}`;
-const pct = (v: number, dp = 4) => R`\text{${formatPercent(v, dp)}}`;
-const rup = (v: number) => R`\text{${formatRupee(v)}}`;
 
 const METHOD: Record<TabId, { formulas: Formula[]; symbols: SymbolDef[] }> = {
   table: {
@@ -260,8 +257,8 @@ export function ForwardtesterPage() {
               />,
               vdOk ? null : window_ ? `Between ${formatDeskDate(window_.min)} (oldest global expiry) and ${formatDeskDate(window_.max)}` : null,
             )}
-            {field("Valuation Date Nifty", <div className="desk-input bg-transparent">{levels?.nifty ? `${formatNumber(levels.nifty.close)}  close of ${formatDeskDate(levels.nifty.date)}` : "-"}</div>)}
-            {field("Valuation Date Sensex", <div className="desk-input bg-transparent">{levels?.sensex ? `${formatNumber(levels.sensex.close)}  close of ${formatDeskDate(levels.sensex.date)}` : "-"}</div>)}
+            {field("Valuation Date Nifty", <div className="readout">{levels?.nifty ? <><b>{formatNumber(levels.nifty.close)}</b><span className="readout-tag">{formatDeskDate(levels.nifty.date)}</span></> : "-"}</div>)}
+            {field("Valuation Date Sensex", <div className="readout">{levels?.sensex ? <><b>{formatNumber(levels.sensex.close)}</b><span className="readout-tag">{formatDeskDate(levels.sensex.date)}</span></> : "-"}</div>)}
             {field("Debt Discount Rate", pctInput(debt, setDebt, "Debt Discount Rate", debtRate == null), debtRate == null ? "Between 0% and 100%" : null)}
             {field("Derivative Discount Rate", pctInput(deriv, setDeriv, "Derivative Discount Rate", derivRate == null), derivRate == null ? "Between 0% and 100%" : null)}
           </div>
@@ -269,8 +266,7 @@ export function ForwardtesterPage() {
             <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
             {summary ? (
               <span>
-                Runs on {summary.meta.nPaths.toLocaleString("en-IN")} {UNDERLYING_LABEL[underlying]} paths from {formatDeskDate(summary.meta.asof)} at {formatNumber(summary.meta.spot0)} to the last global expiry {formatDeskDate(summary.meta.endDate)},{" "}
-                {summary.meta.mode === "historical" ? `μ and σ from ${formatDeskDate(summary.meta.windowStart)}` : "custom μ and σ"}.{" "}
+                <b>{summary.meta.nPaths.toLocaleString("en-IN")}</b> {UNDERLYING_LABEL[underlying]} Paths <span className="readout-arrow">·</span> <b>{formatDeskDate(summary.meta.asof)}</b> <span className="readout-arrow">→</span> <b>{formatDeskDate(summary.meta.endDate)}</b> <span className="readout-arrow">·</span> {summary.meta.mode === "historical" ? "Historical μ, σ" : "Custom μ, σ"}{" "}
                 <Link href="/intel" className="font-bold text-maroon underline decoration-gold underline-offset-2 dark:text-gold">
                   Change on Intel
                 </Link>
@@ -306,11 +302,11 @@ export function ForwardtesterPage() {
         <DeskCard kicker="Selected product" title={product.productCode} icon={BookOpen}>
           <div className="space-y-4">
             <div className="kpi-grid">
-              <KpiCard label="Initial Level" value={formatNumber(product.initialLevel)} note={UNDERLYING_LABEL[product.underlying]} />
+              <KpiCard label="Initial Level" value={formatNumber(product.initialLevel)} />
               <KpiCard label="Issue Price" value={formatRupee(product.issuePrice)} />
-              <KpiCard label="Debt Component" value={formatRupee(product.debtComponent)} note={`Derivatives at issue ${formatRupee(product.issuePrice - product.debtComponent)}`} />
-              <KpiCard label="Final Expiries" value={formatNumber(product.finalExpiries.length, 0)} note={`${formatDeskDate(product.finalExpiries[0])} to ${formatDeskDate(product.finalExpiries.at(-1))}`} />
-              <KpiCard label="Maturity Date" value={formatDeskDate(product.maturityDate)} note={previewValuation ? (previewValuation.matured ? "Matured, residual floored to 0" : `${previewValuation.residualDays} days residual`) : undefined} />
+              <KpiCard label="Debt Component" value={formatRupee(product.debtComponent)} />
+              <KpiCard label="Final Expiries" value={formatNumber(product.finalExpiries.length, 0)} />
+              <KpiCard label="Maturity Date" value={formatDeskDate(product.maturityDate)} />
             </div>
             <div>
               <p className="desk-card-kicker mb-2">Payoff Formula, Z is the Underlying Return</p>
@@ -319,8 +315,8 @@ export function ForwardtesterPage() {
             {evaluate ? (
               <PayoffChart
                 evaluate={evaluate}
-                returns={result ? result.metrics.ret : []}
-                marker={result ? { ret: result.metrics.ret[path - 1]!, coupon: result.metrics.coupon[path - 1]!, label: `Path ${path.toLocaleString("en-IN")}` } : null}
+                initialLevel={product.initialLevel}
+                marker={result && result.product.productCode === product.productCode ? { ret: result.metrics.ret[path - 1]!, coupon: result.metrics.coupon[path - 1]!, label: `Path ${path.toLocaleString("en-IN")}` } : null}
                 dark={theme === "dark"}
               />
             ) : null}
@@ -457,14 +453,25 @@ function ResultHeader({ result, tab, setTab, path, setPath }: { result: ForwardT
       actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}`} label="Download Full Forward Test" sheets={() => sheetsFor(result, path)} />}
     >
       <div className="kpi-grid">
-        <KpiCard label="Mean Curr Prd Value/deb" value={formatRupee(s.value.mean)} note={`Median ${formatRupee(s.value.median)}`} />
-        <KpiCard label="Mean Final Value" value={formatRupee(s.finalValue.mean)} note={`5% to 95%: ${formatRupee(s.finalValue.p5)} to ${formatRupee(s.finalValue.p95)}`} />
-        <KpiCard label="Mean Coupon" value={formatPercent(s.coupon.mean)} note={`Max coupon on ${formatPercent(pr.maxCoupon)} of paths`} />
-        <KpiCard label="Coupon Above Zero" value={formatPercent(pr.couponPositive)} note={`Zero ${formatPercent(pr.couponZero)}  Loss ${formatPercent(pr.capitalLoss)}`} />
-        <KpiCard label="Mean Underlying Return" value={formatPercent(s.ret.mean)} note={`Index up on ${formatPercent(pr.indexUp)} of paths`} />
-        <KpiCard label="Mean Fixing Method Value" value={formatRupee(result.meanFixing.value)} note={`On the mean fixing ${formatNumber(result.meanFixing.fixing)}`} />
+        <KpiCard label="Mean Curr Prd Value/deb" value={formatRupee(s.value.mean)} />
+        <KpiCard label="Mean Final Value" value={formatRupee(s.finalValue.mean)} />
+        <KpiCard label="Mean Coupon" value={formatPercent(s.coupon.mean)} />
+        <KpiCard label="Coupon Above Zero" value={formatPercent(pr.couponPositive)} />
+        <KpiCard label="Mean Underlying Return" value={formatPercent(s.ret.mean)} />
+        <KpiCard label="Mean Fixing Method Value" value={formatRupee(result.meanFixing.value)} />
       </div>
-      {result.valuation.matured ? <p className="mt-3 font-ui text-xs text-muted">Matured on {formatDeskDate(result.product.maturityDate)}: Residual Time floors at 0, so the value is the Final Value.</p> : null}
+      {result.observations.every((o) => o.historical) ? (
+        <div className="note-band mt-4">
+          <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <span>Every Final Expiry is on or before {formatDeskDate(result.pathSet.asof)}, so all {result.pathSet.nPaths.toLocaleString("en-IN")} paths give the same result.</span>
+        </div>
+      ) : null}
+      {result.valuation.matured ? (
+        <div className="note-band mt-4">
+          <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+          <span>Matured on {formatDeskDate(result.product.maturityDate)}: valued at its Final Value.</span>
+        </div>
+      ) : null}
       <div className="mt-4 toolbar-row">
         <span className="toolbar-label">Selected Path</span>
         <PathPicker value={path} max={result.pathSet.nPaths} onChange={setPath} marks={marks} />
@@ -514,7 +521,7 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
           <MethodDropdown formulas={METHOD.table.formulas} symbols={METHOD.table.symbols} />
           <DataTable columns={OBSERVATION_COLUMNS} rows={rows} rowKey={(r) => r.date} rowClassName={(r) => (r.historical ? "row--hist" : "row--sim")} sortable={false} maxHeight="22rem" />
           <div className="kpi-grid">
-            <KpiCard label="Final Fixing Level" value={formatNumber(row.fixing)} note={`Average of ${rows.length} levels, last observation ${formatDeskDate(rows.at(-1)?.date)}`} />
+            <KpiCard label="Final Fixing Level" value={formatNumber(row.fixing)} />
             <KpiCard label="Underlying Return" value={formatPercent(row.ret)} />
             <KpiCard label="Coupon" value={formatPercent(row.coupon)} />
             <KpiCard label="Final Value" value={formatRupee(row.finalValue)} />
@@ -533,7 +540,7 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
         </div>
       </DeskCard>
       <DeskCard
-        kicker="Click a row to select the path"
+        kicker="Click A Row To Select The Path"
         title="Path Ledger"
         icon={ListChecks}
         actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}-Path-Ledger`} sheets={() => [{ name: "Path Ledger", title: "Valuation Row For Every Path", subtitle: sub, columns: LEDGER_COLUMNS, rows: ledger }]} />}
@@ -544,7 +551,7 @@ function PathTableTab({ result, path, setPath, dark }: { result: ForwardTestPayl
   );
 }
 
-function Card({ col, label, value, tex, sub, note }: { col: string; label: string; value: string; tex?: string; sub?: string; note?: string }) {
+function Card({ col, label, value }: { col: string; label: string; value: string }) {
   return (
     <div className="formula-card">
       <p className="formula-card-label">
@@ -552,17 +559,6 @@ function Card({ col, label, value, tex, sub, note }: { col: string; label: strin
         {label}
       </p>
       <p className="formula-card-value">{value}</p>
-      {tex ? (
-        <div className="formula-card-tex">
-          <Tex block>{tex}</Tex>
-        </div>
-      ) : null}
-      {sub ? (
-        <div className="formula-card-sub">
-          <Tex block>{sub}</Tex>
-        </div>
-      ) : null}
-      {note ? <p className="formula-card-note">{note}</p> : null}
     </div>
   );
 }
@@ -572,29 +568,26 @@ function PathCardsTab({ result, path }: { result: ForwardTestPayload; path: numb
   const v = result.valuation;
   const r = ledgerRow(result, path);
   const obs = observationRows(result, path);
-  const k = obs.length;
-  const payoff = payoffTex(p.payoffFormula, "F");
-  const levelsSum = obs.map((o) => num(o.level)).join(" + ");
   return (
-    <DeskCard kicker={`Product master columns for path ${path.toLocaleString("en-IN")}`} title="Path Cards" icon={LayoutGrid} actions={<DownloadButton fileName={`SP-Forwardtester-${p.productCode}-Path-${path}`} sheets={() => [sheetsFor(result, path)[1]!]} />}>
+    <DeskCard kicker={`Path ${path.toLocaleString("en-IN")}`} title="Path Cards" icon={LayoutGrid} actions={<DownloadButton fileName={`SP-Forwardtester-${p.productCode}-Path-${path}`} sheets={() => [sheetsFor(result, path)[1]!]} />}>
       <div className="space-y-4">
         <MethodDropdown formulas={METHOD.cards.formulas} symbols={METHOD.cards.symbols} />
         <div className="formula-grid">
-          <Card col="A" label="Product Code" value={p.productCode} note={`${UNDERLYING_LABEL[p.underlying]} product`} />
-          <Card col="B" label="Final Expiries" value={`${k} dates`} note={obs.map((o) => `${formatDeskDate(o.date)} ${o.historical ? "history" : "simulated"}`).join(",  ")} />
+          <Card col="A" label="Product Code" value={p.productCode} />
+          <Card col="B" label="Final Expiries" value={`${obs.length} Dates`} />
           <Card col="C" label="Initial Level" value={formatNumber(p.initialLevel)} />
-          <Card col="D" label="Final Fixing Level" value={formatNumber(r.fixing)} tex={R`D = \frac{1}{${k}} \sum_{i=1}^{${k}} S_{t_i}`} sub={k <= 7 ? R`= \frac{${levelsSum}}{${k}}` : undefined} note={`Last observation ${formatDeskDate(obs.at(-1)?.date)} at ${formatNumber(obs.at(-1)?.level)}`} />
-          <Card col="E" label="Issue Price" value={formatRupee(p.issuePrice)} note="FV × Upcapture" />
-          <Card col="F" label="Underlying Return" value={formatPercent(r.ret, 4)} tex={R`F = \frac{D}{C} - 1`} sub={R`= \frac{${num(r.fixing)}}{${num(p.initialLevel)}} - 1 = ${pct(r.ret)}`} />
-          <Card col="G" label="Coupon" value={formatPercent(r.coupon, 4)} tex={payoff ? R`G = ${payoff}` : undefined} sub={R`F = ${pct(r.ret)} \Rightarrow G = ${pct(r.coupon)}`} />
-          <Card col="H" label="Final Value" value={formatRupee(r.finalValue)} tex={R`H = E\,(1 + G)`} sub={R`= ${rup(p.issuePrice)} \times (1 + ${pct(r.coupon)})`} />
+          <Card col="D" label="Final Fixing Level" value={formatNumber(r.fixing)} />
+          <Card col="E" label="Issue Price" value={formatRupee(p.issuePrice)} />
+          <Card col="F" label="Underlying Return" value={formatPercent(r.ret, 4)} />
+          <Card col="G" label="Coupon" value={formatPercent(r.coupon, 4)} />
+          <Card col="H" label="Final Value" value={formatRupee(r.finalValue)} />
           <Card col="I" label="Maturity Date" value={formatDeskDate(p.maturityDate)} />
-          <Card col="J" label="Debt Component" value={formatRupee(p.debtComponent)} note="From the product master; the default equals the Issue Price" />
-          <Card col="K" label="Derivative Component" value={formatRupee(r.derivative)} tex={R`K = H - J`} sub={R`= ${rup(r.finalValue)} - ${rup(p.debtComponent)}`} />
-          <Card col="L" label="Residual Time" value={`${v.residualDays.toLocaleString("en-IN")} days`} tex={R`L = \max\left(0,\ I - V\right)`} sub={R`= \max\left(0,\ ${v.rawResidualDays}\right)`} note={`Valuation Date ${formatDeskDate(v.valuationDate)}${v.matured ? ", matured" : ""}`} />
-          <Card col="M" label="Debt Disc Value" value={formatRupee(v.debtDisc)} tex={R`M = \frac{J}{(1 + r_d)^{L/365}}`} sub={R`= \frac{${rup(p.debtComponent)}}{(1 + ${pct(v.debtRate, 2)})^{${v.residualDays}/365}}`} />
-          <Card col="N" label="Deriv Disc Value" value={formatRupee(r.derivDisc)} tex={R`N = \frac{K}{(1 + r_v)^{L/365}}`} sub={R`= \frac{${rup(r.derivative)}}{(1 + ${pct(v.derivRate, 2)})^{${v.residualDays}/365}}`} />
-          <Card col="O" label="Curr Prd Value/deb" value={formatRupee(r.value)} tex={R`O = M + N`} sub={R`= ${rup(v.debtDisc)} + ${rup(r.derivDisc)}`} />
+          <Card col="J" label="Debt Component" value={formatRupee(p.debtComponent)} />
+          <Card col="K" label="Derivative Component" value={formatRupee(r.derivative)} />
+          <Card col="L" label="Residual Time" value={`${v.residualDays.toLocaleString("en-IN")} Days`} />
+          <Card col="M" label="Debt Disc Value" value={formatRupee(v.debtDisc)} />
+          <Card col="N" label="Deriv Disc Value" value={formatRupee(r.derivDisc)} />
+          <Card col="O" label="Curr Prd Value/deb" value={formatRupee(r.value)} />
         </div>
       </div>
     </DeskCard>
@@ -609,12 +602,11 @@ function StatsTab({ result, path, dark }: { result: ForwardTestPayload; path: nu
   const d = result.stats[metric];
   const statRows: StatRow[] = useMemo(() => STAT_NAMES.map((s) => ({ stat: s.key, label: s.label, stats: result.stats })), [result]);
   const fmt = (v: number) => formatCell(meta.kind === "pct" ? "pct4" : meta.kind, v);
-  const evaluate = useMemo(() => compilePayoff(result.product.payoffFormula).evaluate, [result.product.payoffFormula]);
   const values = result.metrics[metric];
-  const b2 = result.meanFixing[metric];
+  const fixed = d.max - d.min <= 1e-9 * Math.max(1, Math.abs(d.max));
   return (
     <DeskCard
-      kicker={`Over all ${result.pathSet.nPaths.toLocaleString("en-IN")} paths`}
+      kicker={`All ${result.pathSet.nPaths.toLocaleString("en-IN")} paths`}
       title="Statistics"
       icon={BarChart3}
       actions={<DownloadButton fileName={`SP-Forwardtester-${result.product.productCode}-Statistics`} sheets={() => [sheetsFor(result, path)[0]!]} />}
@@ -628,30 +620,22 @@ function StatsTab({ result, path, dark }: { result: ForwardTestPayload; path: nu
           </div>
         </div>
         <div className="kpi-grid">
-          <KpiCard label="Mean" value={fmt(d.mean)} note={`Standard error ${fmt(d.stderr)}`} />
+          <KpiCard label="Mean" value={fmt(d.mean)} />
           <KpiCard label="Median" value={fmt(d.median)} />
-          <KpiCard label="Min" value={fmt(d.min)} note={`Path ${d.minPath.toLocaleString("en-IN")}`} />
-          <KpiCard label="Max" value={fmt(d.max)} note={`Path ${d.maxPath.toLocaleString("en-IN")}`} />
-          <KpiCard label="Std Dev" value={fmt(d.stdev)} note={`5% to 95%: ${fmt(d.p5)} to ${fmt(d.p95)}`} />
-          <KpiCard label="Mean Fixing Method" value={fmt(b2)} note="Valued once on the mean Final Fixing Level" />
+          <KpiCard label="Min" value={fmt(d.min)} />
+          <KpiCard label="Max" value={fmt(d.max)} />
+          <KpiCard label="Std Dev" value={fmt(d.stdev)} />
+          <KpiCard label="Mean Fixing Method" value={fmt(result.meanFixing[metric])} />
         </div>
-        <div className="chart-grid">
-          <HistogramChart
-            values={values}
-            kind={meta.kind}
-            title={`${meta.label} Across Paths`}
-            refs={[
-              { label: "Mean", value: d.mean },
-              { label: "Median", value: d.median },
-            ]}
-            dark={dark}
-          />
-          <PayoffChart evaluate={evaluate} returns={result.metrics.ret} marker={{ ret: result.metrics.ret[path - 1]!, coupon: result.metrics.coupon[path - 1]!, label: `Path ${path.toLocaleString("en-IN")}` }} dark={dark} height={318} />
-        </div>
-        <div>
-          <p className="desk-card-kicker mb-2">Every Parameter</p>
-          <DataTable columns={STAT_COLUMNS} rows={statRows} rowKey={(r) => r.stat} sortable={false} maxHeight="26rem" />
-        </div>
+        {fixed ? (
+          <div className="note-band">
+            <Settings2 className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
+            <span>{meta.label} is {fmt(d.mean)} on every path.</span>
+          </div>
+        ) : (
+          <HistogramChart values={values} kind={meta.kind} title={`${meta.label} Across Paths`} refs={[{ label: "Mean", value: d.mean }, { label: "Median", value: d.median }]} dark={dark} height={320} bins={50} />
+        )}
+        <DataTable columns={STAT_COLUMNS} rows={statRows} rowKey={(r) => r.stat} sortable={false} maxHeight="26rem" />
       </div>
     </DeskCard>
   );

@@ -132,7 +132,7 @@ export function UploadPage() {
       </DeskCard>
 
       <DeskCard
-        kicker="Step 1, validate"
+        kicker="Step 1, Validate"
         title="Upload Workbook"
         icon={Upload}
         actions={
@@ -150,24 +150,21 @@ export function UploadPage() {
       >
         <div className="space-y-4">
           <FilePick file={file} onFile={setFile} />
-          <p className="font-ui text-xs text-muted">
-            The file is read by header: Product Code, Final Expiries, Initial Level, Issue Price, Payoff Formula (or a live Coupon formula), Debt Component (optional, defaults to the Issue Price), Maturity Date and an optional Underlying. Every row is validated and every product dry run before anything is written.
-          </p>
           {checking ? <Loading label="Validating every row and dry running every product" /> : null}
           {error ? <ErrorNote message={error} /> : null}
         </div>
       </DeskCard>
 
       {report ? (
-        <DeskCard kicker={report.committed ? "Published" : "Step 2, review and publish"} title="Validation Report" icon={report.committed ? CheckCircle2 : ListChecks}>
+        <DeskCard kicker={report.committed ? "Published" : "Step 2, Review And Publish"} title="Validation Report" icon={report.committed ? CheckCircle2 : ListChecks}>
           <div className="space-y-4">
             <div className="kpi-grid">
-              <KpiCard label="Products Read" value={formatNumber(report.products, 0)} note={`${report.nifty} Nifty, ${report.sensex} Sensex`} />
-              <KpiCard label="Errors" value={formatNumber(report.errors, 0)} note={report.errors ? "Fix these, nothing can be published" : "None"} />
-              <KpiCard label="Warnings" value={formatNumber(report.warnings, 0)} note="Published as they are" />
-              <KpiCard label="Added" value={formatNumber(report.diff.added, 0)} note={`Removed ${report.diff.removed}`} />
-              <KpiCard label="Changed" value={formatNumber(report.diff.changed, 0)} note={`Unchanged ${report.diff.unchanged}`} />
-              <KpiCard label="Layout" value={report.layout === "master" ? "Desk Master" : "Template"} note={`Sheet ${report.sheet}, header row ${report.headerRow}`} />
+              <KpiCard label="Products Read" value={formatNumber(report.products, 0)} />
+              <KpiCard label="Errors" value={formatNumber(report.errors, 0)} />
+              <KpiCard label="Warnings" value={formatNumber(report.warnings, 0)} />
+              <KpiCard label="Added" value={formatNumber(report.diff.added, 0)} />
+              <KpiCard label="Changed" value={formatNumber(report.diff.changed, 0)} />
+              <KpiCard label="Layout" value={report.layout === "master" ? "Desk Master" : "Template"} />
             </div>
             {report.diff.sample.changed.length || report.diff.sample.added.length || report.diff.sample.removed.length ? (
               <div className="grid gap-3 font-ui text-xs md:grid-cols-3">

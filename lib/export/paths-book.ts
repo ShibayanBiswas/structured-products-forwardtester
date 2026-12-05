@@ -39,7 +39,7 @@ function parameters(wb: WorkbookStream, job: GridJob) {
     ["Daily μ (Mean Simple Return)", s.mu, ST.num6],
     ["Daily σ (Stdev Of Simple Returns)", s.sigma, ST.num6],
     ["Daily Drift ν = μ − σ²/2", s.drift, ST.num6],
-    ["Sessions Per Year (Simulation Calendar)", A, ST.num2],
+    ["Sessions Per Year A (History)", A, ST.num2],
     ["Annual μ (μ × A)", s.mu * A, ST.pct],
     ["Annual σ (σ × √A)", s.sigma * Math.sqrt(A), ST.pct],
     ["Model Forward Growth e^(μA) − 1", Math.expm1(s.mu * A), ST.pct],

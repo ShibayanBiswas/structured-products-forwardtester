@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Activity, Database, Download, Grid3x3, Play, RotateCcw, Sigma, SlidersHorizontal, Sparkles } from "lucide-react";
+import { Activity, Database, Download, Grid3x3, Play, RotateCcw, Sigma, SlidersHorizontal } from "lucide-react";
 import { clsx } from "clsx";
 
 import { AppShell, SubNav } from "@/components/app-shell";
 import { FanChart } from "@/components/charts";
 import { Segmented, SelectBox } from "@/components/controls";
 import { DataTable } from "@/components/data-table";
-import { MethodDropdown, type Formula, type SymbolDef } from "@/components/math";
+import { MethodDropdown, Tex, type Formula, type SymbolDef } from "@/components/math";
 import { useTheme } from "@/components/theme-provider";
 import { useToast } from "@/components/toast";
 import { DeskCard, DownloadButton, ErrorNote, KpiCard, Loading } from "@/components/ui";
@@ -32,6 +32,9 @@ const UNDERLYING_OPTIONS = [
 
 const R = String.raw;
 
+/** Percent for KaTeX, 0.000561 as 0.0561\%. */
+const pctTex = (v: number) => `${(v * 100).toFixed(4)}\\%`;
+
 const GBM_FORMULAS: Formula[] = [
   { label: "Daily Return", tex: R`r_t = \frac{S_t}{S_{t-1}} - 1, \qquad t \in \text{estimation window}` },
   { label: "Mean And Volatility", tex: R`\mu = \frac{1}{n} \sum_{t} r_t, \qquad \sigma = \sqrt{\frac{1}{n-1} \sum_{t} \left(r_t - \mu\right)^{2}}` },
@@ -41,7 +44,7 @@ const GBM_FORMULAS: Formula[] = [
   { label: "Daily Step", tex: R`S^{(p)}_{k} = S^{(p)}_{k-1}\, e^{\nu + \sigma Z^{(p)}_{k}}, \qquad Z^{(p)}_{k} \sim \mathcal{N}(0, 1) \text{ i.i.d.}` },
   { label: "As Computed", tex: R`\ln S^{(p)}_{k} = \ln S_0 + \sum_{j=1}^{k} \left(\nu + \sigma Z^{(p)}_{j}\right), \qquad S^{(p)}_{0} = S_0 = \text{as-of close}` },
   { label: "Moments After t Sessions", tex: R`\mathbb{E}\left[S_t\right] = S_0 e^{\mu t}, \qquad \operatorname{Median}\left[S_t\right] = S_0 e^{\nu t}, \qquad \operatorname{SD}\left[S_t\right] = S_0 e^{\mu t} \sqrt{e^{\sigma^{2} t} - 1}` },
-  { label: "Annualised", tex: R`\mu_{A} = \mu A, \qquad \sigma_{A} = \sigma \sqrt{A}, \qquad A = \frac{\text{simulated sessions}}{\text{years to the last global expiry}}` },
+  { label: "Annualised", tex: R`\mu_{A} = \mu A, \qquad \sigma_{A} = \sigma \sqrt{A}, \qquad A = \frac{\text{sessions in the window}}{\text{years in the window}}` },
   { label: "Random Numbers", tex: R`Z^{(p)}_{k} \leftarrow \text{polar}\left(\text{xoshiro128**}\left(\text{splitmix32}(\text{seed}, p)\right)\right)` },
 ];
 
@@ -189,8 +192,6 @@ function GbmView({ u }: { u: Underlying }) {
   };
 
   const dirty = JSON.stringify(build()) !== JSON.stringify({ ...active, asof: undefined, ...(active.mode === "historical" ? { mu: 0, sigma: 0 } : {}) });
-  const A = summary?.sessionsPerYear ?? 248;
-  const ann = (x: string) => (Number.isFinite(Number(x)) && x.trim() ? Number(x) / 100 : null);
 
   const field = (label: string, input: React.ReactNode, err?: string, hint?: string) => (
     <div className="field-row" key={label}>
@@ -213,9 +214,7 @@ function GbmView({ u }: { u: Underlying }) {
             )}
             {field(
               "Horizon",
-              <div className="desk-input bg-transparent">{summary ? `${formatDeskDate(summary.meta.asof)} to ${formatDeskDate(summary.meta.endDate)}, the last global expiry` : "Latest close to the last global expiry"}</div>,
-              undefined,
-              "Set by the product master: the paths always reach the last Final Expiry of the underlying",
+              <div className="readout">{summary ? <><b>{formatDeskDate(summary.meta.asof)}</b><span className="readout-arrow">→</span><b>{formatDeskDate(summary.meta.endDate)}</b><span className="readout-tag">Last Global Expiry</span></> : "-"}</div>,
             )}
             {field(
               "GBM Inputs",
@@ -242,21 +241,19 @@ function GbmView({ u }: { u: Underlying }) {
                   "Start Date",
                   <input type="date" aria-label="Start Date" className={clsx("desk-input", errors.windowStart && "border-red-400")} min={HISTORY_FLOOR} max={lastDate || undefined} value={draft.windowStart} onChange={(e) => setDraft((d) => ({ ...d, windowStart: e.target.value }))} />,
                   errors.windowStart,
-                  "Earliest allowed 01-Jan-2001",
+                  undefined,
                 )}
                 {field(
                   "End Date",
                   <input type="date" aria-label="End Date" className={clsx("desk-input", errors.windowEnd && "border-red-400")} min={draft.windowStart} max={lastDate || undefined} value={draft.windowEnd || lastDate} onChange={(e) => setDraft((d) => ({ ...d, windowEnd: e.target.value === lastDate ? "" : e.target.value }))} />,
                   errors.windowEnd,
-                  draft.windowEnd ? undefined : `Latest close, ${formatDeskDate(lastDate)}; it follows the market`,
+                  undefined,
                 )}
                 {field(
                   "Estimate",
-                  <div className="desk-input bg-transparent">
+                  <div className="readout">
                     {est ? (
-                      <span>
-                        μ <b>{formatPercent(est.mu, 4)}</b>  σ <b>{formatPercent(est.sigma, 4)}</b>  ν <b>{formatPercent(est.drift, 4)}</b> a day, {est.nReturns.toLocaleString("en-IN")} returns
-                      </span>
+                      <Tex>{R`\mu = ${pctTex(est.mu)}, \quad \sigma = ${pctTex(est.sigma)}, \quad \nu = ${pctTex(est.drift)}, \quad n = ${est.nReturns.toLocaleString("en-IN").replace(/,/g, "{,}")}`}</Tex>
                     ) : estErr ? (
                       <span className="text-red-700">{estErr}</span>
                     ) : (
@@ -274,7 +271,7 @@ function GbmView({ u }: { u: Underlying }) {
                     <span className="param-unit">%</span>
                   </div>,
                   errors.mu,
-                  ann(draft.mu) != null ? `Annual μ×A ≈ ${formatPercent(ann(draft.mu)! * A)}, drift ν = μ − σ²/2` : undefined,
+                  undefined,
                 )}
                 {field(
                   "Daily σ",
@@ -283,7 +280,7 @@ function GbmView({ u }: { u: Underlying }) {
                     <span className="param-unit">%</span>
                   </div>,
                   errors.sigma,
-                  ann(draft.sigma) != null ? `Annual σ√A ≈ ${formatPercent(ann(draft.sigma)! * Math.sqrt(A))}` : undefined,
+                  undefined,
                 )}
               </>
             )}
@@ -299,7 +296,6 @@ function GbmView({ u }: { u: Underlying }) {
               {loading ? "Generating Paths" : "Generate Paths"}
             </button>
           </div>
-          <p className="font-ui text-xs text-muted">Generate Paths makes this the active {UNDERLYING_LABEL[u]} path set for Home, the Forwardtester and every download, in this browser.</p>
         </div>
       </DeskCard>
 
@@ -322,20 +318,25 @@ function ParamsCard({ summary, cagr, dark }: { summary: PathSummary; cagr: numbe
   const m = summary.meta;
   const A = summary.sessionsPerYear;
   const t = summary.terminal;
+  const T = ({ children }: { children: string }) => <Tex>{children}</Tex>;
   return (
-    <DeskCard kicker={`${UNDERLYING_LABEL[m.underlying]} active path set`} title="GBM Parameters" icon={Sigma}>
+    <DeskCard kicker={`${UNDERLYING_LABEL[m.underlying]} Active Path Set`} title="GBM Parameters" icon={Sigma}>
       <div className="space-y-4">
         <MethodDropdown formulas={GBM_FORMULAS} symbols={GBM_SYMBOLS} />
         <div className="kpi-grid">
-          <KpiCard label="Spot S0" value={formatNumber(m.spot0)} note={`Close of ${formatDeskDate(m.asof)}`} />
-          <KpiCard label="Daily μ" value={formatPercent(m.mu, 4)} note={`Annual ${formatPercent(m.mu * A)}`} />
-          <KpiCard label="Daily σ" value={formatPercent(m.sigma, 4)} note={`Annual ${formatPercent(m.sigma * Math.sqrt(A))}`} />
-          <KpiCard label="Daily Drift ν" value={formatPercent(m.drift, 4)} note="μ − σ²/2" />
-          <KpiCard label="Estimation" value={m.mode === "historical" ? `${m.nReturns.toLocaleString("en-IN")} returns` : "Custom"} note={m.mode === "historical" ? `${formatDeskDate(m.windowStart)} to ${formatDeskDate(m.windowEnd)}` : "Desk μ and σ"} />
-          <KpiCard label="Paths × Sessions" value={`${m.nPaths.toLocaleString("en-IN")} × ${m.nSteps.toLocaleString("en-IN")}`} note={`${formatDeskDate(m.firstSimDate)} to ${formatDeskDate(m.lastSimDate)}`} />
-          <KpiCard label="Horizon" value={formatDeskDate(m.endDate)} note={`Last global expiry; ${m.projectedHolidays} projected holidays, ${formatNumber(A, 1)} sessions a year`} />
-          <KpiCard label="Terminal Level" value={formatNumber(t.median)} note={`Median; 5% to 95%: ${formatNumber(t.p5, 0)} to ${formatNumber(t.p95, 0)}`} />
-          <KpiCard label="Median Growth" value={formatPercent(Math.expm1(m.drift * A))} note={cagr != null ? `Window CAGR ${formatPercent(cagr)}` : "e^(νA) − 1"} />
+          <KpiCard label={<T>{R`S_0`}</T>} value={formatNumber(m.spot0)} />
+          <KpiCard label={<T>{R`\mu`}</T>} value={formatPercent(m.mu, 4)} />
+          <KpiCard label={<T>{R`\sigma`}</T>} value={formatPercent(m.sigma, 4)} />
+          <KpiCard label={<T>{R`\nu = \mu - \tfrac{1}{2}\sigma^{2}`}</T>} value={formatPercent(m.drift, 4)} />
+          <KpiCard label={<T>{R`\mu_{A} = \mu A`}</T>} value={formatPercent(m.mu * A)} />
+          <KpiCard label={<T>{R`\sigma_{A} = \sigma\sqrt{A}`}</T>} value={formatPercent(m.sigma * Math.sqrt(A))} />
+          <KpiCard label={<T>{R`A`}</T>} value={formatNumber(A, 2)} />
+          <KpiCard label={<T>{R`e^{\nu A} - 1`}</T>} value={formatPercent(Math.expm1(m.drift * A))} />
+          {cagr != null ? <KpiCard label="Window CAGR" value={formatPercent(cagr)} /> : null}
+          <KpiCard label={<T>{R`n`}</T>} value={m.mode === "historical" ? m.nReturns.toLocaleString("en-IN") : "Custom"} />
+          <KpiCard label={<T>{R`N \times K`}</T>} value={`${m.nPaths.toLocaleString("en-IN")} × ${m.nSteps.toLocaleString("en-IN")}`} />
+          <KpiCard label="Horizon" value={formatDeskDate(m.endDate)} />
+          <KpiCard label={<T>{R`\operatorname{Median}\left[S_{K}\right]`}</T>} value={formatNumber(t.median)} />
         </div>
         <FanChart history={summary.history} bands={summary.bands} dark={dark} unit={UNDERLYING_LABEL[m.underlying]} markers={summary.expiries.map((e) => ({ date: e.date, label: formatDeskDate(e.date), historical: e.historical }))} />
       </div>
@@ -352,43 +353,38 @@ function ForwardCard({ summary }: { summary: PathSummary }) {
   const maxZ = rows.reduce((x, r) => Math.max(x, Math.abs(r.zScore ?? 0)), 0);
   const cols: Column<ForwardRow>[] = [
     { key: "date", label: "Expiry Date", kind: "date", value: (r) => r.date, pinned: true },
-    { key: "step", label: "Sessions t", kind: "int", value: (r) => r.step },
-    { key: "theoMean", label: "GBM Forward S0·e^(μt)", kind: "num2", value: (r) => r.theoMean },
+    { key: "step", label: "Sessions", kind: "int", value: (r) => r.step },
+    { key: "theoMean", label: "GBM Forward", kind: "num2", value: (r) => r.theoMean },
     { key: "mean", label: "Monte Carlo Mean", kind: "num2", value: (r) => r.dist?.mean },
     { key: "se", label: "Standard Error", kind: "num2", value: (r) => r.dist?.stderr },
-    { key: "z", label: "z Score", kind: "num2", value: (r) => r.zScore },
-    { key: "theoMedian", label: "Model Median S0·e^(νt)", kind: "num2", value: (r) => r.theoMedian },
+    { key: "z", label: "Z Score", kind: "num2", value: (r) => r.zScore },
+    { key: "theoMedian", label: "GBM Median", kind: "num2", value: (r) => r.theoMedian },
     { key: "median", label: "Monte Carlo Median", kind: "num2", value: (r) => r.dist?.median },
-    { key: "theoSd", label: "Model Std Dev", kind: "num2", value: (r) => r.theoStdev },
+    { key: "theoSd", label: "GBM Std Dev", kind: "num2", value: (r) => r.theoStdev },
     { key: "sd", label: "Monte Carlo Std Dev", kind: "num2", value: (r) => r.dist?.stdev },
-    { key: "p5", label: "5th Pct", kind: "num2", value: (r) => r.dist?.p5 },
-    { key: "p95", label: "95th Pct", kind: "num2", value: (r) => r.dist?.p95 },
+    { key: "p5", label: "5th Percentile", kind: "num2", value: (r) => r.dist?.p5 },
+    { key: "p95", label: "95th Percentile", kind: "num2", value: (r) => r.dist?.p95 },
   ];
+  const T = ({ children }: { children: string }) => <Tex>{children}</Tex>;
   return (
     <DeskCard
-      kicker="Justifying the forward of the underlying from the GBM"
+      kicker="Forward Of The Underlying"
       title="Forward Check"
       icon={Activity}
       actions={
         <DownloadButton
           fileName={`SP-Forwardtester-${UNDERLYING_LABEL[m.underlying]}-Forward-Check`}
-          sheets={() => [{ name: "Forward Check", title: `${UNDERLYING_LABEL[m.underlying]} GBM Forward Check`, subtitle: `Model forward S0·e^(μt) against the mean of ${m.nPaths.toLocaleString("en-IN")} paths on every simulated global expiry`, columns: cols, rows }]}
+          sheets={() => [{ name: "Forward Check", title: `${UNDERLYING_LABEL[m.underlying]} GBM Forward Check`, subtitle: `GBM forward against the mean of ${m.nPaths.toLocaleString("en-IN")} paths on every simulated global expiry`, columns: cols, rows }]}
         />
       }
     >
       <div className="space-y-4">
         <MethodDropdown title="Forward Rate Logic" formulas={FORWARD_FORMULAS} symbols={FORWARD_SYMBOLS} />
         <div className="kpi-grid">
-          <KpiCard label="GBM Forward Rate" value={formatPercent(m.mu * A)} note="μA, continuously compounded" />
-          <KpiCard label="Annual Forward Growth" value={formatPercent(Math.expm1(m.mu * A))} note="e^(μA) − 1, the mean path" />
-          <KpiCard label="Median Path Growth" value={formatPercent(Math.expm1(m.drift * A))} note="e^(νA) − 1" />
-          <KpiCard label="Largest |z|" value={formatNumber(maxZ)} note={maxZ < 3.5 ? "Inside ±3.5: paths match the model forward" : "Outside ±3.5: review the generator"} />
-        </div>
-        <div className="note-band">
-          <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-gold" aria-hidden />
-          <span>
-            Every simulated path mean sits within its Monte Carlo error of S0·e^(μt): the GBM forward of the underlying is S0 grown at μA = {formatPercent(m.mu * A)} a year (continuous). These are real world paths, so this forward includes the equity risk premium; a risk neutral forward S0·e^((r−q)τ) would grow at the risk free rate less the dividend yield. The median path grows at ν, the mean log return, which reproduces the index&apos;s compound growth over the estimation window.
-          </span>
+          <KpiCard label={<T>{R`g = \mu A`}</T>} value={formatPercent(m.mu * A)} />
+          <KpiCard label={<T>{R`e^{\mu A} - 1`}</T>} value={formatPercent(Math.expm1(m.mu * A))} />
+          <KpiCard label={<T>{R`e^{\nu A} - 1`}</T>} value={formatPercent(Math.expm1(m.drift * A))} />
+          <KpiCard label={<T>{R`\max_{t} \lvert z_{t} \rvert`}</T>} value={formatNumber(maxZ)} />
         </div>
         <DataTable columns={cols} rows={rows} rowKey={(r) => r.date} sortable={false} maxHeight="min(56vh, 30rem)" emptyText="No simulated expiry dates" />
       </div>
@@ -482,9 +478,9 @@ function GridView({ u }: { u: Underlying }) {
         <div className="space-y-4">
           <div className="kpi-grid">
             <KpiCard label="Paths" value={m.nPaths.toLocaleString("en-IN")} />
-            <KpiCard label="Global Expiry Dates" value={summary.expiries.length.toLocaleString("en-IN")} note={`${summary.expiries.filter((e) => e.historical).length} history, ${summary.expiries.filter((e) => !e.historical).length} simulated`} />
-            <KpiCard label="Daily Sessions" value={(m.nSteps + 1).toLocaleString("en-IN")} note={`${formatDeskDate(m.asof)} to ${formatDeskDate(m.lastSimDate)}`} />
-            <KpiCard label="Daily Grid Cells" value={dailyCells.toLocaleString("en-IN")} note={`${Math.ceil(m.nPaths / 1000)} sheets of 1,000 paths`} />
+            <KpiCard label="Global Expiry Dates" value={summary.expiries.length.toLocaleString("en-IN")} />
+            <KpiCard label="Daily Sessions" value={(m.nSteps + 1).toLocaleString("en-IN")} />
+            <KpiCard label="Daily Grid Cells" value={dailyCells.toLocaleString("en-IN")} />
           </div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={Boolean(busy)} onClick={() => download("expiries")}>
@@ -504,15 +500,13 @@ function GridView({ u }: { u: Underlying }) {
               <p>{progress.label}</p>
             </div>
           ) : (
-            <p className="font-ui text-xs text-muted">
-              Both workbooks are built in this browser with the server&apos;s engine after a parity check against the server&apos;s own paths. The Expiry Grid holds exactly the levels every forward test reads; the Daily Paths workbook holds every session of every path.
-            </p>
+            null
           )}
         </div>
       </DeskCard>
 
       <DeskCard
-        kicker={mode === "expiries" ? "Row = path, column = global expiry date, H = history" : "Row = session, column = path"}
+        kicker={mode === "expiries" ? "Rows Are Paths, Columns Are Global Expiry Dates" : "Rows Are Sessions, Columns Are Paths"}
         title="Simulated Paths"
         icon={Grid3x3}
         actions={
@@ -563,7 +557,7 @@ function MarketView({ u }: { u: Underlying }) {
   }, [u]);
   return (
     <DeskCard
-      kicker="Yahoo Finance daily closes, refreshed after every settled session"
+      kicker="Yahoo Finance Daily Closes"
       title={`${UNDERLYING_LABEL[u]} History`}
       icon={Database}
       actions={<DownloadButton fileName={`SP-Forwardtester-${UNDERLYING_LABEL[u]}-History`} disabled={!rows} sheets={() => [{ name: `${UNDERLYING_LABEL[u]} History`, title: `${UNDERLYING_LABEL[u]} Daily Closes`, subtitle: `${rows?.length ?? 0} sessions, newest first. Daily Return = close / previous close − 1, the input of μ and σ.`, columns: HISTORY_COLUMNS, rows: rows ?? [] }]} />}

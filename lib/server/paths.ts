@@ -96,6 +96,21 @@ export type PathSummary = {
 };
 
 const BAND_POINTS = 140;
+
+/** Sessions per year of the history μ and σ were measured on, A in μA and σ√A. */
+function historicalSessionsPerYear(bars: readonly IndexBar[], from: string, to: string): number {
+  let first = "";
+  let last = "";
+  let n = 0;
+  for (const b of bars) {
+    if (b.date < from || b.date > to) continue;
+    if (!first) first = b.date;
+    last = b.date;
+    n++;
+  }
+  const years = (Date.parse(last) - Date.parse(first)) / (365.25 * 86400000);
+  return n > 30 && years > 0.1 ? (n - 1) / years : 248;
+}
 const SAMPLE_PATHS = 40;
 
 function evenSteps(n: number, k: number): number[] {
@@ -161,10 +176,9 @@ export async function pathSummary(config: PathConfig): Promise<PathSummary> {
     values: bandSteps.map((s) => colMajor[stepIndex.get(s)! * n + i]!),
   }));
 
-  const years = (Date.parse(set.endDate) - Date.parse(set.asof)) / (365.25 * 86400000);
   const summary: PathSummary = {
     meta: metaOf(set),
-    sessionsPerYear: set.nSteps / years,
+    sessionsPerYear: historicalSessionsPerYear(bars, set.mode === "historical" ? set.windowStart : bars[0]!.date, set.mode === "historical" ? set.windowEnd : set.asof),
     bands,
     terminal: describe(column(set.nSteps)),
     expiries,
