@@ -86,7 +86,7 @@ export function HomePage() {
     <AppShell>
       {error ? <ErrorNote message={error} /> : null}
 
-      <div className="kpi-grid">
+      <div className="kpi-grid kpi-grid--inset">
         <KpiCard label="Products" value={health ? formatNumber(health.counts.products, 0) : "-"} />
         <KpiCard label="Nifty Products" value={health ? formatNumber(health.counts.nifty, 0) : "-"} />
         <KpiCard label="Sensex Products" value={health ? formatNumber(health.counts.sensex, 0) : "-"} />

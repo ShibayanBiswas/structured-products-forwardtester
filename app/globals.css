@@ -1974,10 +1974,19 @@ select {
     justify-content: space-between;
   }
 
+  /* A tile row outside a desk card sits on the same columns as the rows inside one. */
+  .kpi-grid--inset {
+    padding-inline: calc(1.15rem + 1px);
+  }
+
   @media (max-width: 640px) {
     .kpi-grid {
       grid-template-columns: repeat(auto-fill, minmax(min(100%, 9rem), 1fr));
       gap: 0.55rem;
+    }
+
+    .kpi-grid--inset {
+      padding-inline: calc(0.8rem + 1px);
     }
 
     .card-rail > .formula-card {
