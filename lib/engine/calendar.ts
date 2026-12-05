@@ -1,9 +1,13 @@
 /**
  * Trading calendar of a simulation. History is the real session list. Forward sessions,
- * after the as-of, are Monday to Friday less projected holidays, the Gift AIF Forwardtester
- * rule: fixed national dates (26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec) plus every month and day
- * that was a weekday holiday in at least three of the last six years. Movable festivals are
- * not projected by calendar day, so they never shut a real expiry.
+ * after the as-of, are Monday to Friday less projected exchange holidays:
+ *   - fixed national dates (26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec);
+ *   - every month and day that was a weekday holiday in at least three of the last six years
+ *     (the Gift AIF Forwardtester rule);
+ *   - the month and day of every weekday holiday in the twelve months to the as-of, so the
+ *     movable festivals are counted too and each forward year carries about as many sessions
+ *     as a real one (about 247). An expiry that lands on a projected holiday reads the session
+ *     before it, as a real expiry does.
  */
 import { addDays, dayNumber, isWeekday, isoFromDayNumber } from "@/lib/dates";
 
@@ -25,16 +29,19 @@ export function historicalHolidays(sessions: readonly string[]): string[] {
 }
 
 /** Month and day keys (MM-DD) projected forward. */
-export function stableHolidayKeys(sessions: readonly string[], asof: string): Set<string> {
+export function projectedHolidayKeys(sessions: readonly string[], asof: string): Set<string> {
   const cutoff = `${Number(asof.slice(0, 4)) - LOOKBACK_YEARS}-01-01`;
+  const lastYear = addDays(asof, -365);
   const hits = new Map<string, Set<string>>();
+  const recent = new Set<string>();
   for (const h of historicalHolidays(sessions)) {
+    if (h > lastYear && h <= asof) recent.add(h.slice(5));
     if (h < cutoff || h > asof) continue;
     const key = h.slice(5);
     if (!hits.has(key)) hits.set(key, new Set());
     hits.get(key)!.add(h.slice(0, 4));
   }
-  const keys = new Set(FIXED_HOLIDAYS);
+  const keys = new Set([...FIXED_HOLIDAYS, ...recent]);
   for (const [k, years] of hits) if (years.size >= MIN_YEAR_HITS) keys.add(k);
   return keys;
 }
@@ -45,7 +52,7 @@ export function forwardSessions(
   asof: string,
   end: string,
 ): { dates: string[]; holidays: number } {
-  const keys = stableHolidayKeys(sessions, asof);
+  const keys = projectedHolidayKeys(sessions, asof);
   const dates: string[] = [];
   let holidays = 0;
   const stop = dayNumber(end);

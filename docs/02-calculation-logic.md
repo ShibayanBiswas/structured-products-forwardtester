@@ -22,7 +22,7 @@ Annualisation uses A = sessions per year of the estimation window (about 247 for
 
 ## Calendar (`lib/engine/calendar.ts`)
 
-History uses real sessions. Forward sessions are Monday to Friday less projected holidays, the Gift AIF rule: 26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec, plus every month and day that was a weekday holiday in at least three of the last six years.
+History uses real sessions. Forward sessions are Monday to Friday less projected holidays: 26 Jan, 1 May, 15 Aug, 2 Oct, 25 Dec; every month and day that was a weekday holiday in at least three of the last six years (the Gift AIF rule); and the month and day of every weekday holiday in the twelve months to the as-of, so movable festivals are counted and a forward year carries about as many sessions as a real one (about 247). An expiry on a projected holiday reads the session before it.
 
 ## Global expiries (`lib/engine/expiries.ts`)
 
