@@ -157,7 +157,7 @@ async function main() {
     const cols = expiryColumns(globalExpiryDates(PRODUCTS, u), b, s);
     const hist = cols.filter((c) => c.historical);
     const beyond = cols.filter((c) => c.beyond);
-    console.log(`  ${u}: ${cols.length} dates, ${hist.length} history, ${cols.length - hist.length - beyond.length} simulated, ${beyond.length} beyond tenor`);
+    console.log(`  ${u}: ${cols.length} dates, ${hist.length} history, ${cols.length - hist.length - beyond.length} simulated, ${beyond.length} beyond horizon`);
     ok(beyond.length === 0, `${u}: the horizon covers every Final Expiry`);
     ok(hist.every((c) => c.close != null && c.session <= c.date), `${u}: history uses the close on or before`);
     ok(cols.filter((c) => !c.historical).every((c) => c.step >= 1 && s.dates[c.step - 1]! <= c.date && (s.dates[c.step] ?? "9999") > c.date), `${u}: simulated dates read the last session on or before`);

@@ -13,7 +13,7 @@ const PALETTE = {
 
 function useWidth(min = 320) {
   const ref = useRef<HTMLDivElement>(null);
-  const [w, setW] = useState(900);
+  const [w, setW] = useState(300);
   useEffect(() => {
     if (!ref.current) return;
     const ro = new ResizeObserver((e) => setW(Math.max(min, Math.floor(e[0]!.contentRect.width))));

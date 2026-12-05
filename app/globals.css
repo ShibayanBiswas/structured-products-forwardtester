@@ -1760,6 +1760,8 @@ select {
   .chart-box {
     position: relative;
     width: 100%;
+    min-width: 0;
+    overflow: hidden;
     border-radius: 1rem;
     border: 1px solid rgba(212, 178, 76, 0.25);
     background: var(--ar-surface);
@@ -1773,6 +1775,15 @@ select {
     font-weight: 700;
     letter-spacing: 0.04em;
     color: var(--ar-gold-dark);
+  }
+
+  .chart-box svg {
+    display: block;
+  }
+
+  .chart-grid > *,
+  .formula-grid > * {
+    min-width: 0;
   }
 
   .chart-grid {

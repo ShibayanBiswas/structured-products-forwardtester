@@ -177,10 +177,10 @@ export function ForwardtesterPage() {
 
   const debtRate = rateOf(debt);
   const derivRate = rateOf(deriv);
-  const canRun = Boolean(product && config && vdOk && debtRate != null && derivRate != null && !running);
+  const canRun = Boolean(product && config && config.underlying === product.underlying && vdOk && debtRate != null && derivRate != null && !running);
 
   const run = useCallback(async () => {
-    if (!product || !config || debtRate == null || derivRate == null || !vdOk) return;
+    if (!product || !config || config.underlying !== product.underlying || debtRate == null || derivRate == null || !vdOk) return;
     setRunning(true);
     setError(null);
     const t0 = performance.now();

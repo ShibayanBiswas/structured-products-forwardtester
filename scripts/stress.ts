@@ -251,7 +251,7 @@ async function main() {
   const book2 = path.join("reference", "Product Master.xlsx");
   if (fs.existsSync(book2)) {
     const v2 = await call("POST", "/api/upload", form(fs.readFileSync(book2), "master.xlsx", { commit: "0" }), "upload");
-    check(v2.status === 200 && v2.json.products === 2087 && v2.json.errors === 0 && v2.json.layout === "book2", `upload validates master (${v2.json.products} products, ${v2.json.warnings} warnings, ${v2.json.dryRunMs} ms dry run)`);
+    check(v2.status === 200 && v2.json.products === 2087 && v2.json.errors === 0 && v2.json.layout === "master", `upload validates master (${v2.json.products} products, ${v2.json.warnings} warnings, ${v2.json.dryRunMs} ms dry run)`);
   }
   const wrong = await call("POST", "/api/upload", form(tpl.buf!, "sample.xlsx", { commit: "1", key: "definitely-wrong" }), "upload");
   check(wrong.status === 401 || wrong.status === 503, `publish with a wrong key is refused (${wrong.status})`);

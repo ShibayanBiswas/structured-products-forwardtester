@@ -180,7 +180,7 @@ export function HomePage() {
               <KpiCard label="Simulated" value={prices ? formatNumber(sim, 0) : "-"} note={`Read from path ${path.toLocaleString("en-IN")}`} />
               <KpiCard label="Path Terminal" value={fullPath ? formatNumber(fullPath.values.at(-1)) : "-"} note={meta ? formatDeskDate(meta.lastSimDate) : undefined} />
             </div>
-            <div className="grid gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
               {prices ? (
                 <DataTable
                   columns={EXPIRY_PRICE_COLUMNS}
