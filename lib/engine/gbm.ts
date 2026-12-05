@@ -1,114 +1,67 @@
 /**
- * Geometric Brownian Motion — Gift AIF Forwardtester parity.
+ * Geometric Brownian Motion calibration, Gift AIF Forwardtester parity.
  *
- *   daily_return_t = S_t / S_{t-1} - 1
- *   μ              = mean(daily returns)
- *   σ              = sample stdev (ddof=1, Excel STDEV)
- *   drift          = μ − ½ σ²
- *   S_t            = S_{t-1} · exp(drift + σ · Z),  Z ~ N(0,1)
+ *   r_t   = S_t / S_{t−1} − 1          daily simple return between consecutive sessions
+ *   μ     = mean(r_t)
+ *   σ     = sample standard deviation of r_t (ddof 1, Excel STDEV.S)
+ *   ν     = μ − ½σ²                    drift of ln S per session (Itô correction)
+ *   S_t   = S_{t−1} · exp(ν + σ Z_t),   Z_t ~ N(0, 1)
  */
+import type { GbmEstimate, IndexBar } from "@/lib/types";
 
-import type { GbmMode, GbmParams, IndexBar } from "@/lib/types";
-import { fillStandardNormals, GBM_BASE_SEED, pathRng } from "@/lib/engine/rng";
+export const HISTORY_FLOOR = "2001-01-01";
+export const MIN_RETURNS = 20;
+export const MU_LIMIT = 0.01;
+export const SIGMA_LIMIT = 0.1;
 
-export { GBM_BASE_SEED };
-
-export function estimateGbmParams(
-  bars: IndexBar[],
-  spot0: number,
-  asof: string,
-  mode: GbmMode = "historical",
-): GbmParams {
-  if (bars.length < 3) throw new Error("Need at least 3 closes to estimate GBM parameters");
+export function estimateGbm(bars: readonly IndexBar[], windowStart: string, windowEnd: string): GbmEstimate {
+  const start = windowStart < HISTORY_FLOOR ? HISTORY_FLOOR : windowStart;
+  if (windowEnd < start) throw new Error("Estimation window end must be on or after its start");
+  let n = 0;
+  let sum = 0;
+  let prev: number | null = null;
+  let first = "";
+  let last = "";
   const rets: number[] = [];
-  for (let i = 1; i < bars.length; i++) {
-    const prev = bars[i - 1]!.close;
-    const cur = bars[i]!.close;
-    if (!(prev > 0) || !(cur > 0) || !Number.isFinite(prev) || !Number.isFinite(cur)) continue;
-    const r = cur / prev - 1;
-    if (Number.isFinite(r)) rets.push(r);
+  for (const b of bars) {
+    if (b.date < start) continue;
+    if (b.date > windowEnd) break;
+    if (prev != null && prev > 0 && b.close > 0) {
+      const r = b.close / prev - 1;
+      if (Number.isFinite(r)) {
+        rets.push(r);
+        sum += r;
+        n++;
+      }
+    }
+    if (!first) first = b.date;
+    last = b.date;
+    prev = b.close;
   }
-  if (rets.length < 2) throw new Error("Insufficient valid daily returns for GBM");
-
-  const mu = mean(rets);
-  const sigma = sampleStdev(rets);
-  const drift = mu - 0.5 * sigma * sigma;
-
-  return {
-    spot0,
-    asof,
-    meanReturn: mu,
-    stdDev: sigma,
-    drift,
-    nReturns: rets.length,
-    firstDate: bars[0]!.date,
-    lastDate: bars.at(-1)!.date,
-    mode,
-  };
-}
-
-export function manualGbmParams(
-  spot0: number,
-  asof: string,
-  mu: number,
-  sigma: number,
-): GbmParams {
-  if (!Number.isFinite(mu)) throw new Error("μ must be a finite number");
-  if (!Number.isFinite(sigma) || sigma < 0) throw new Error("σ must be a non-negative finite number");
-  return {
-    spot0,
-    asof,
-    meanReturn: mu,
-    stdDev: sigma,
-    drift: mu - 0.5 * sigma * sigma,
-    nReturns: 0,
-    firstDate: asof,
-    lastDate: asof,
-    mode: "manual",
-  };
-}
-
-/** One GBM path of length `nDates` (index 0 = spot0). */
-export function gbmSpots(
-  spot0: number,
-  nDates: number,
-  drift: number,
-  sigma: number,
-  pathId: number,
-  baseSeed = GBM_BASE_SEED,
-  out?: Float64Array,
-): Float64Array {
-  const spots = out && out.length === nDates ? out : new Float64Array(nDates);
-  if (nDates <= 0) return spots;
-  spots[0] = spot0;
-  if (nDates === 1) return spots;
-
-  const z = new Float64Array(nDates - 1);
-  fillStandardNormals(z, pathRng(pathId, baseSeed));
-
-  let logS = Math.log(spot0);
-  for (let t = 1; t < nDates; t++) {
-    logS += drift + sigma * z[t - 1]!;
-    spots[t] = Math.exp(logS);
-  }
-  return spots;
-}
-
-function mean(xs: number[]): number {
-  let s = 0;
-  for (const x of xs) s += x;
-  return s / xs.length;
-}
-
-/** Sample standard deviation (ddof=1), Excel STDEV. */
-function sampleStdev(xs: number[]): number {
-  const n = xs.length;
-  if (n < 2) return 0;
-  const m = mean(xs);
+  if (n < MIN_RETURNS) throw new Error(`Need at least ${MIN_RETURNS} daily returns in the window, found ${n}`);
+  const mu = sum / n;
   let ss = 0;
-  for (const x of xs) {
-    const d = x - m;
-    ss += d * d;
-  }
-  return Math.sqrt(ss / (n - 1));
+  for (const r of rets) ss += (r - mu) * (r - mu);
+  const sigma = Math.sqrt(ss / (n - 1));
+  return { mu, sigma, drift: mu - 0.5 * sigma * sigma, nReturns: n, windowStart: first, windowEnd: last };
+}
+
+export function validateCustom(mu: number, sigma: number): string | null {
+  if (!Number.isFinite(mu) || Math.abs(mu) > MU_LIMIT) return `Daily μ must be between −${MU_LIMIT * 100}% and ${MU_LIMIT * 100}%`;
+  if (!Number.isFinite(sigma) || sigma < 0 || sigma > SIGMA_LIMIT) return `Daily σ must be between 0% and ${SIGMA_LIMIT * 100}%`;
+  return null;
+}
+
+/** Model moments over t sessions: E[S_t] = S_0 e^{μt}, median S_0 e^{νt}. */
+export function theoreticalMean(spot0: number, mu: number, steps: number): number {
+  return spot0 * Math.exp(mu * steps);
+}
+
+export function theoreticalMedian(spot0: number, drift: number, steps: number): number {
+  return spot0 * Math.exp(drift * steps);
+}
+
+/** Standard deviation of S_t under the model: S_0 e^{μt} √(e^{σ²t} − 1). */
+export function theoreticalStdev(spot0: number, mu: number, sigma: number, steps: number): number {
+  return spot0 * Math.exp(mu * steps) * Math.sqrt(Math.expm1(sigma * sigma * steps));
 }

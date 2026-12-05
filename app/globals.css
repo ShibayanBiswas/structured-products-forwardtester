@@ -321,160 +321,35 @@ select {
   .page-hero {
     position: relative;
     overflow: hidden;
-    border-radius: 1.35rem;
-    border: 1px solid rgba(212, 178, 76, 0.35);
-    padding: 1.55rem 1.65rem 1.7rem;
-    background:
-      radial-gradient(ellipse 55% 80% at 0% 0%, rgba(212, 178, 76, 0.16), transparent 55%),
-      radial-gradient(ellipse 40% 70% at 100% 100%, rgba(122, 30, 44, 0.07), transparent 50%),
-      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
+    border-radius: 1.25rem;
+    border: 1px solid rgba(212, 178, 76, 0.3);
+    padding: 1.4rem 1.5rem;
+    background: linear-gradient(120deg, rgba(212, 178, 76, 0.1) 0%, var(--ar-surface) 45%, rgba(122, 30, 44, 0.05) 100%);
     box-shadow: var(--ar-shadow);
   }
 
-  .page-hero::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 3px;
-    background: linear-gradient(90deg, transparent, var(--ar-gold), #7a1e2c, var(--ar-gold), transparent);
-    pointer-events: none;
-  }
-
   .page-hero-title {
-    margin-top: 0.35rem;
-    font-size: clamp(1.55rem, 1.4vw + 1.05rem, 2.15rem);
+    font-size: clamp(1.4rem, 1.2vw + 1rem, 2rem);
     font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
+    letter-spacing: -0.02em;
   }
 
   .page-hero-sub {
-    margin-top: 0.55rem;
-    max-width: 46rem;
+    margin-top: 0.35rem;
+    max-width: 62rem;
     font-family: var(--font-sans);
-    font-size: 0.9rem;
-    line-height: 1.65;
+    font-size: 0.85rem;
+    line-height: 1.6;
     color: var(--ar-muted);
-  }
-
-  .param-panel {
-    border-radius: 1rem;
-    border: 1px solid rgba(212, 178, 76, 0.35);
-    background:
-      linear-gradient(135deg, rgba(212, 178, 76, 0.08) 0%, transparent 42%),
-      var(--ar-panel);
-    padding: 1rem 1.1rem 1.15rem;
-  }
-
-  .param-panel-title {
-    margin-bottom: 0.85rem;
-    font-family: var(--font-sans);
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    text-transform: uppercase;
-    color: var(--ar-gold-dark);
-  }
-
-  .param-metric-grid {
-    display: grid;
-    gap: 0.65rem;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    grid-auto-rows: 1fr;
-    align-items: stretch;
-  }
-
-  @media (max-width: 900px) {
-    .param-metric-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 520px) {
-    .param-metric-grid {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-
-  .param-metric {
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-    box-sizing: border-box;
-    height: 100%;
-    min-height: 6.75rem;
-    border-radius: 0.8rem;
-    border: 1px solid rgba(212, 178, 76, 0.28);
-    background: var(--ar-surface);
-    padding: 0.75rem 0.85rem;
-    min-width: 0;
-  }
-
-  .param-metric--wide {
-    grid-column: 1 / -1;
-    min-height: 6.75rem;
-  }
-
-  .param-metric-label {
-    font-family: var(--font-sans);
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--ar-muted);
-    line-height: 1.35;
-    min-height: 2.7em;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .param-metric-value {
-    margin-top: auto;
-    padding-top: 0.35rem;
-    font-family: var(--font-sans);
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--ar-maroon);
-    letter-spacing: -0.01em;
-    line-height: 1.25;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  html.dark .param-metric-value {
-    color: var(--ar-gold-dark);
-  }
-
-  .param-metric-note {
-    margin-top: 0.3rem;
-    min-height: 1.2em;
-    font-family: var(--font-sans);
-    font-size: 11px;
-    line-height: 1.2;
-    color: var(--ar-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   /* Cards */
   .desk-card {
     overflow: hidden;
-    border-radius: 1.15rem;
-    border: 1px solid rgba(212, 178, 76, 0.3);
-    background:
-      linear-gradient(165deg, rgba(255, 255, 255, 0.55) 0%, transparent 28%),
-      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
+    border-radius: 1rem;
+    border: 1px solid rgba(212, 178, 76, 0.25);
+    background: linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
     box-shadow: var(--ar-shadow);
-  }
-
-  html.dark .desk-card {
-    background:
-      linear-gradient(165deg, rgba(212, 178, 76, 0.06) 0%, transparent 30%),
-      linear-gradient(135deg, var(--ar-surface) 0%, var(--ar-panel) 55%, var(--ar-surface) 100%);
   }
 
   .desk-card-head {
@@ -483,9 +358,9 @@ select {
     align-items: center;
     justify-content: space-between;
     gap: 0.75rem;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid rgba(212, 178, 76, 0.22);
-    background: linear-gradient(90deg, rgba(212, 178, 76, 0.1), transparent 70%);
+    padding: 0.9rem 1.15rem;
+    border-bottom: 1px solid rgba(212, 178, 76, 0.2);
+    background: linear-gradient(90deg, rgba(212, 178, 76, 0.07), transparent 72%);
   }
 
   .desk-card-title {
@@ -807,6 +682,41 @@ select {
 
   .data-table tbody td.pin {
     font-weight: 700;
+  }
+
+  .data-table tbody td.clip {
+    max-width: 34rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .data-table tbody tr.row--hist td {
+    color: var(--ar-muted);
+  }
+
+  .data-table tbody tr.row--hist td.pin::after {
+    content: "History";
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ar-muted);
+    border: 1px solid var(--ar-border);
+  }
+
+  .data-table tbody tr.row--sim td.pin::after {
+    content: "Simulated";
+    margin-left: 0.5rem;
+    padding: 0.05rem 0.4rem;
+    border-radius: 999px;
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ar-maroon);
+    border: 1px solid rgba(212, 178, 76, 0.6);
+    background: rgba(212, 178, 76, 0.14);
   }
 
   .data-table tr.spacer td {
@@ -1661,30 +1571,285 @@ select {
     border-style: solid;
     border-color: rgba(21, 128, 61, 0.55);
   }
+}
 
-  .desk-table {
-    width: 100%;
-    border-collapse: collapse;
+/* Forwardtester controls, cards and charts */
+@layer components {
+  .seg {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 0.85rem;
+    border: 1px solid var(--ar-border);
+    background: var(--ar-input-bg);
     font-family: var(--font-sans);
-    font-size: 0.875rem;
   }
 
-  .desk-table th,
-  .desk-table td {
-    padding: 0.65rem 0.85rem;
-    border-bottom: 1px solid var(--ar-border);
-    text-align: left;
+  .seg-btn {
+    min-height: 2rem;
+    padding: 0 0.95rem;
+    border-radius: 0.6rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ar-muted);
+    transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
   }
 
-  .desk-table thead th {
-    background: linear-gradient(180deg, var(--ar-head-from), var(--ar-head-to));
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
+  .seg-btn:hover {
+    color: var(--ar-ink);
+  }
+
+  .seg-btn--active {
+    color: #fff;
+    background: linear-gradient(135deg, #7a1e2c 0%, #5c1622 100%);
+    box-shadow: 0 2px 10px rgba(122, 30, 44, 0.25);
+  }
+
+  html.dark .seg-btn--active {
+    color: #1c1917;
+    background: linear-gradient(135deg, #e5cf94 0%, #d4b24c 100%);
+  }
+
+  .desk-select {
+    appearance: auto;
+    cursor: pointer;
+    min-height: 2.4rem;
+  }
+
+  .path-picker {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    font-family: var(--font-sans);
+  }
+
+  .path-picker-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ar-gold-dark);
+  }
+
+  .path-picker-input {
+    width: 6.5rem;
+    text-align: center;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .path-mark {
+    cursor: pointer;
+  }
+
+  .path-mark--on {
+    border-color: var(--ar-gold);
+    color: var(--ar-maroon);
+    background: rgba(212, 178, 76, 0.18);
+  }
+
+  .toolbar-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .toolbar-label {
+    font-family: var(--font-sans);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
+    color: var(--ar-gold-dark);
+  }
+
+  .formula-grid {
+    display: grid;
+    gap: 0.85rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+
+  .formula-card {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 1rem;
+    padding: 0.95rem 1.05rem 1rem;
+    border: 1px solid var(--ar-border);
+    background: color-mix(in srgb, var(--ar-surface) 94%, transparent);
+    box-shadow: var(--ar-shadow);
+    font-family: var(--font-sans);
+  }
+
+  .formula-card::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 3px;
+    background: linear-gradient(90deg, var(--ar-gold), #7a1e2c);
+  }
+
+  .formula-card-col {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.6rem;
+    height: 1.6rem;
+    margin-right: 0.5rem;
+    border-radius: 0.45rem;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--ar-maroon);
+    border: 1px solid rgba(212, 178, 76, 0.55);
+    background: rgba(212, 178, 76, 0.14);
+  }
+
+  .formula-card-label {
+    display: flex;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    color: var(--ar-gold-dark);
+  }
+
+  .formula-card-value {
+    margin-top: 0.45rem;
+    font-family: var(--font-serif);
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: var(--ar-ink);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  .formula-card-tex {
+    margin-top: 0.55rem;
+    padding-top: 0.55rem;
+    border-top: 1px dashed var(--ar-border);
+    overflow-x: auto;
+    color: var(--ar-ink);
+    font-size: 0.92rem;
+  }
+
+  .formula-card-sub {
+    margin-top: 0.35rem;
+    overflow-x: auto;
+    color: var(--ar-muted);
+    font-size: 0.85rem;
+  }
+
+  .formula-card-note {
+    margin-top: 0.4rem;
+    font-size: 11.5px;
     color: var(--ar-muted);
   }
 
-  .desk-table tbody tr:nth-child(even) td {
-    background: var(--ar-row-alt);
+  .payoff-tex {
+    overflow-x: auto;
+    padding: 0.85rem 1rem;
+    border-radius: 0.9rem;
+    border: 1px solid rgba(212, 178, 76, 0.3);
+    background: var(--ar-input-bg);
+  }
+
+  .chart-box {
+    position: relative;
+    width: 100%;
+    border-radius: 1rem;
+    border: 1px solid rgba(212, 178, 76, 0.25);
+    background: var(--ar-surface);
+    padding: 0.5rem 0.25rem 0.25rem;
+  }
+
+  .chart-title {
+    padding: 0.35rem 0.85rem 0;
+    font-family: var(--font-sans);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--ar-gold-dark);
+  }
+
+  .chart-grid {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    padding: 0.25rem 0.85rem 0.5rem;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    color: var(--ar-muted);
+  }
+
+  .chart-legend i {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.55rem;
+    margin-right: 0.35rem;
+    border-radius: 0.2rem;
+    vertical-align: middle;
+  }
+
+  .chart-tip {
+    position: absolute;
+    z-index: 5;
+    pointer-events: none;
+    min-width: 11rem;
+    padding: 0.55rem 0.7rem;
+    border-radius: 0.7rem;
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    color: var(--ar-ink);
+    border: 1px solid rgba(212, 178, 76, 0.5);
+    background: color-mix(in srgb, var(--ar-surface) 96%, transparent);
+    box-shadow: var(--ar-shadow);
+  }
+
+  .chart-tip b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-table td.stat-hl {
+    font-weight: 800;
+    color: var(--ar-maroon);
+  }
+
+  .issue-error {
+    color: #b42318;
+  }
+
+  html.dark .issue-error {
+    color: #f97066;
+  }
+
+  .issue-warning {
+    color: #b54708;
+  }
+
+  html.dark .issue-warning {
+    color: #fdb022;
+  }
+
+  .note-band {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.85rem;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    color: var(--ar-ink);
+    border: 1px solid rgba(212, 178, 76, 0.4);
+    background: rgba(212, 178, 76, 0.1);
   }
 }

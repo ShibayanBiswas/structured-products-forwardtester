@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from "next";
+import "katex/dist/katex.min.css";
 
 import { ThemeProvider } from "@/components/theme-provider";
 import { ToastProvider } from "@/components/toast";
+import { PathStoreProvider } from "@/lib/path-store";
 
 import "./globals.css";
 
@@ -9,7 +11,8 @@ const themeInit = `(function(){try{var t=localStorage.getItem("rbi-ft-theme");if
 
 export const metadata: Metadata = {
   title: "Structured Products Forwardtester | Anand Rathi Wealth",
-  description: "Forward path simulator for Nifty and Sensex structured products.",
+  description:
+    "Monte Carlo GBM forward test of Nifty and Sensex structured products, Book2 column for column.",
   icons: { icon: "/brand/arwl-logo.svg" },
 };
 
@@ -30,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="bg-background font-serif text-ink antialiased">
         <ThemeProvider>
-          <ToastProvider>{children}</ToastProvider>
+          <ToastProvider>
+            <PathStoreProvider>{children}</PathStoreProvider>
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

@@ -1,23 +1,14 @@
-import { NextResponse } from "next/server";
-
-import { ensureMarketSynced } from "@/lib/market";
+import { handle, json } from "@/lib/api";
+import { ensureFresh, getBars, syncStatus, tipOf } from "@/lib/market/series";
 
 export const runtime = "nodejs";
-export const maxDuration = 30;
+export const dynamic = "force-dynamic";
 
-/** Daily / on-demand Yahoo sync for Nifty + Sensex. */
+/** Weekday cron after the close: pull the day's Nifty and Sensex closes from Yahoo. */
 export async function GET() {
-  try {
-    const report = await ensureMarketSynced(true);
-    return NextResponse.json(report);
-  } catch (e) {
-    return NextResponse.json(
-      { error: e instanceof Error ? e.message : "Sync failed" },
-      { status: 500 },
-    );
-  }
-}
-
-export async function POST() {
-  return GET();
+  return handle(async () => {
+    await ensureFresh(true);
+    const [n, s] = await Promise.all([getBars("nifty"), getBars("sensex")]);
+    return json({ ...syncStatus(), nifty: tipOf("nifty", n), sensex: tipOf("sensex", s) });
+  });
 }

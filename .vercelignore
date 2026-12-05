@@ -1,6 +1,5 @@
-*.xlsx
-tmp-*
-scripts/_stress-*
-scripts/stress-xlsx-local.mjs
 .next
 node_modules
+reference
+*.xlsx
+.playwright-mcp

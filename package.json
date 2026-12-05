@@ -1,6 +1,6 @@
 {
   "name": "structured-products-forwardtester",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "engines": {
     "node": "20.x || 22.x || 24.x"
@@ -11,29 +11,32 @@
     "start": "next start --port 3011",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "verify": "tsx scripts/verify-gbm.ts",
-    "verify:gbm": "tsx scripts/verify-gbm.ts"
+    "bake:market": "tsx scripts/bake-market.ts",
+    "bake:products": "tsx scripts/bake-products.ts",
+    "verify:book2": "tsx scripts/verify-book2.ts",
+    "verify:engine": "tsx scripts/verify-engine.ts",
+    "verify": "npm run typecheck && npm run verify:book2 && npm run verify:engine",
+    "stress": "tsx scripts/stress.ts"
   },
   "dependencies": {
-    "buffer": "^6.0.3",
     "clsx": "2.1.1",
-    "exceljs": "^4.4.0",
+    "exceljs": "4.4.0",
+    "fflate": "0.8.2",
     "framer-motion": "12.43.0",
-    "jszip": "^3.10.1",
+    "katex": "0.16.22",
     "lucide-react": "0.539.0",
+    "mongodb": "6.17.0",
     "next": "15.5.23",
     "react": "19.1.1",
     "react-dom": "19.1.1",
-    "readable-stream": "^4.7.0",
     "tailwind-merge": "3.3.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.5",
-    "@types/jszip": "^3.4.1",
+    "@types/katex": "0.16.7",
     "@types/node": "24.3.0",
     "@types/react": "19.1.10",
     "@types/react-dom": "19.1.7",
-    "@types/readable-stream": "^4.0.18",
     "autoprefixer": "10.4.21",
     "eslint": "9.33.0",
     "eslint-config-next": "15.5.23",
@@ -42,5 +45,9 @@
     "tailwindcss": "3.4.17",
     "tsx": "^4.20.4",
     "typescript": "5.9.2"
+  },
+  "allowScripts": {
+    "sharp@0.34.5": true,
+    "esbuild@0.25.12": true
   }
 }

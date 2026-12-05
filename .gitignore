@@ -10,12 +10,5 @@ next-env.d.ts
 !.env.example
 ~$*
 .playwright-mcp
-shots
-
-.vercel
-.env*
-
 *.xlsx
-scripts/_verify-paths.xlsx
-scripts/_stress-*.xlsx
-scripts/_browser-download.xlsx
+!reference/*.xlsx

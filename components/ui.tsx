@@ -1,7 +1,10 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { motion, useReducedMotion } from "framer-motion";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, Download } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+
+import { useToast } from "@/components/toast";
+import { downloadWorkbook, type AnySheet } from "@/lib/export/excel";
 
 export function DeskCard({
   title,
@@ -67,5 +70,46 @@ export function ErrorNote({ message }: { message: string }) {
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       {message}
     </div>
+  );
+}
+
+/** Branded Excel download for one or more sheets. */
+export function DownloadButton({
+  fileName,
+  sheets,
+  label = "Download Excel",
+  disabled,
+}: {
+  fileName: string;
+  sheets: () => AnySheet[];
+  label?: string;
+  disabled?: boolean;
+}) {
+  const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  return (
+    <span className="inline-flex items-center gap-2">
+      <button
+        type="button"
+        className="btn-ghost"
+        disabled={disabled || busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            const list = sheets();
+            const rows = list.reduce((n, sh) => n + sh.rows.length, 0);
+            await downloadWorkbook(fileName, list);
+            toast("success", "Excel downloaded", `${fileName}.xlsx  ${rows.toLocaleString("en-IN")} rows`);
+          } catch (e) {
+            toast("error", "Download failed", e instanceof Error ? e.message : undefined);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? <span className="spinner" aria-hidden /> : <Download className="h-3.5 w-3.5" aria-hidden />}
+        {busy ? "Preparing" : label}
+      </button>
+    </span>
   );
 }

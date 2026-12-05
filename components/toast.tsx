@@ -13,6 +13,7 @@ const ToastContext = createContext<Push>(() => {});
 
 const ICONS = { success: CheckCircle2, error: AlertTriangle, info: Info } as const;
 
+/** Desk popups, bottom right, auto dismiss. Errors stay longer. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const seq = useRef(0);

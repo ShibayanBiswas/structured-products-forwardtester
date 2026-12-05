@@ -6,20 +6,16 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
-import { Activity, Database, Home, Moon, Route, Server, Sun } from "lucide-react";
+import { Activity, Database, Home, Moon, Route, Server, Sun, Upload } from "lucide-react";
 import { clsx } from "clsx";
 
 import { useTheme } from "@/components/theme-provider";
 
 const SECTIONS = [
   { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
-  {
-    href: "/forwardtester",
-    label: "Forwardtester",
-    icon: Route,
-    match: (p: string) => p.startsWith("/forwardtester"),
-  },
+  { href: "/forwardtester", label: "Forwardtester", icon: Route, match: (p: string) => p.startsWith("/forwardtester") },
   { href: "/intel", label: "Intel", icon: Database, match: (p: string) => p.startsWith("/intel") },
+  { href: "/upload", label: "Upload", icon: Upload, match: (p: string) => p.startsWith("/upload") },
 ] as const;
 
 function BrandLogo() {
@@ -48,7 +44,7 @@ function DeskClock() {
   return <span suppressHydrationWarning>Desk clock {now ? now.toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : ""}</span>;
 }
 
-export function AppShell({ children }: { children: ReactNode }) {
+export function AppShell({ children, subNav }: { children: ReactNode; subNav?: ReactNode }) {
   const pathname = usePathname();
   const { theme, toggle } = useTheme();
   const reduce = useReducedMotion();
@@ -90,6 +86,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
           </div>
         </nav>
+        {subNav}
       </header>
       <motion.main
         key={pathname}
@@ -112,9 +109,21 @@ export function AppShell({ children }: { children: ReactNode }) {
               <DeskClock />
             </span>
           </div>
-          <p className="italic">Forward path simulation. Not investment advice.</p>
+          <p className="italic">Model forward test on simulated GBM index paths. Not investment advice.</p>
         </div>
       </footer>
+    </div>
+  );
+}
+
+export function SubNav({ items }: { items: Array<{ id: string; label: string; active: boolean; onClick?: () => void }> }) {
+  return (
+    <div className="subnav">
+      {items.map((i) => (
+        <button key={i.id} type="button" onClick={i.onClick} className={clsx("subnav-pill", i.active && "subnav-pill--active")}>
+          {i.label}
+        </button>
+      ))}
     </div>
   );
 }
