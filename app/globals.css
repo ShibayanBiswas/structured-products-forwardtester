@@ -1356,22 +1356,16 @@ select {
   }
 
   .kpi-grid {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    padding-bottom: 0.35rem;
-    scrollbar-width: thin;
-    scrollbar-color: rgba(212, 178, 76, 0.65) transparent;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: wrap;
   }
 
   .kpi-grid > * {
-    flex: 1 0 200px;
+    flex: 1 1 190px;
   }
 
   @media (max-width: 640px) {
     .kpi-grid > * {
-      flex: 1 0 160px;
+      flex: 1 1 140px;
     }
   }
 
