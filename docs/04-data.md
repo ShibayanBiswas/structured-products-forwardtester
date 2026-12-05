@@ -9,6 +9,7 @@
 ## Product master
 
 - Bundled: `lib/data/products.json` (2,087 products: 1,572 Nifty, 515 Sensex), baked from `reference/Product Master.xlsx` with `npm run bake:products`.
+- Live since 5 Dec 2026: MongoDB version 20261205152518479, the same 2,087 products published through `/upload`. Deleting the `product-master` document returns the app to the bundled master.
 - Uploaded: MongoDB database `rbi_sp_forwardtester` (shared SP desk cluster), collection `meta`, document `_id: "product-master"` with `version`, `updatedAt`, `sources`, `products`. Each upload also writes a row to `uploads`. Readers re-check the version at most every 30 seconds; the bundled master answers when MongoDB is unset or unreachable.
 
 ## Paths
